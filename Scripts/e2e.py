@@ -560,8 +560,9 @@ def scenario_menu_panel():
         app.wait_status("active")
         time.sleep(1.5)
         counted = run(CHECK, "menu-panel", BUNDLE, times, timeout=90)
-        detail = f"开 / 关 {counted.stdout.strip() or counted.stderr.strip()[-200:]}"
-        if not check(f"{name}：点图标开关 {times} 次都正常", counted.stdout.split() == [str(times)] * 2, detail):
+        alive = app._find_pid() == app.pid
+        detail = f"开 / 关 {counted.stdout.strip() or counted.stderr.strip()[-200:]}{'' if alive else '，App 崩溃了'}"
+        if not check(f"{name}：反复开关 {times} 次都正常", alive and counted.stdout.split() == [str(times)] * 2, detail):
             app.show_log()
         app.end()
 

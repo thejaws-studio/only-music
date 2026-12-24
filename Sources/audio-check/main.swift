@@ -35,9 +35,12 @@ func togglePanel(of bundleID: String, times: Int) -> (opened: Int, closed: Int) 
         AXUIElementCopyAttributeValue(element, name as CFString, &value)
         return value as? T
     }
+    func icon() -> AXUIElement? {
+        attribute(AXUIElementCreateApplication(app.processIdentifier), "AXExtrasMenuBar", as: AXUIElement.self)
+            .flatMap { attribute($0, "AXChildren", as: [AXUIElement].self)?.first }
+    }
     func click() {
-        guard let bar = attribute(AXUIElementCreateApplication(app.processIdentifier), "AXExtrasMenuBar", as: AXUIElement.self),
-              let icon = attribute(bar, "AXChildren", as: [AXUIElement].self)?.first,
+        guard let icon = icon(),
               let position = attribute(icon, "AXPosition", as: AXValue.self),
               let size = attribute(icon, "AXSize", as: AXValue.self)
         else { return }
@@ -70,6 +73,12 @@ func togglePanel(of bundleID: String, times: Int) -> (opened: Int, closed: Int) 
         click()
         Thread.sleep(forTimeInterval: 0.5)
         if !isOpen() { closed += 1 }
+    }
+    // 旁白和自动化工具不用鼠标，直接“按下”图标。macOS 26 上只有这样点才崩溃过；
+    // macOS 27 上这样点没有反应，所以只看崩不崩，不数开关。
+    for _ in 0 ..< times where !app.isTerminated {
+        if let icon = icon() { AXUIElementPerformAction(icon, kAXPressAction as CFString) }
+        Thread.sleep(forTimeInterval: 0.5)
     }
     return (opened, closed)
 }
