@@ -16,6 +16,7 @@ struct SpeakerPicker: View {
     let model: AppModel
 
     var body: some View {
+        let current = model.speakers.first { $0.uid == model.speakerUID }
         Menu {
             Picker("音箱", selection: Binding(get: { model.speakerUID }, set: { model.chooseSpeaker($0) })) {
                 ForEach(model.speakers) { speaker in
@@ -29,10 +30,12 @@ struct SpeakerPicker: View {
         } label: {
             HStack(spacing: 7) {
                 Image(systemName: "hifispeaker.fill")
-                Text(current).lineLimit(1).truncationMode(.middle)
+                // 只写名字。连“（未连接）”一起写，长了会被截断，意思就反了。
+                Text(current?.name ?? String(localized: "请选择")).lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.secondary)
             }
+            .foregroundStyle(current?.isConnected == true ? .primary : .secondary)
             .padding(.horizontal, 9)
             .frame(height: 28)
             .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 7))
@@ -43,11 +46,7 @@ struct SpeakerPicker: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .accessibilityLabel("音箱")
-        .accessibilityValue(current)
-    }
-
-    private var current: String {
-        model.speakers.first { $0.uid == model.speakerUID }.map(name) ?? String(localized: "请选择")
+        .accessibilityValue(current.map(name) ?? String(localized: "请选择"))
     }
 
     private func name(of speaker: AppModel.Speaker) -> String {

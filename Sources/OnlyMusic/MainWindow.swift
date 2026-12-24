@@ -44,6 +44,7 @@ final class MainWindow {
         let window = self.window ?? makeWindow()
         self.window = window
         NSApp.activate()
+        if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
         Log.write("打开主窗口：\(self.page.rawValue)")
     }
@@ -82,5 +83,15 @@ enum DockIcon {
 
     static func apply() {
         NSApp.setActivationPolicy(isShown ? .regular : .accessory)
+    }
+
+    /// 用户在设置里改了。系统随后会把焦点交给别的 App，等它做完再拿回来，不然窗口像是突然失灵。
+    static func changed() {
+        apply()
+        Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            NSApp.activate(ignoringOtherApps: true)
+            MainWindow.shared.show()
+        }
     }
 }

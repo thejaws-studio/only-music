@@ -14,11 +14,7 @@ struct SettingsPage: View {
                     Text("在程序坞显示图标")
                     Text("关掉后，点菜单栏里的小音箱也能打开这个窗口。")
                 }
-                .onChange(of: showsDockIcon) {
-                    DockIcon.apply()
-                    // 收起程序坞图标时，系统会顺手把窗口放到后面。
-                    MainWindow.shared.show()
-                }
+                .onChange(of: showsDockIcon) { DockIcon.changed() }
             }
             Section("语言") {
                 Picker("界面语言", selection: $language) {
