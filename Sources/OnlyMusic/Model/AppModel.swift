@@ -600,7 +600,10 @@ final class AppModel {
         let nowPlaying = engine.playingAppBundleIDs
         if nowPlaying != playing { playing = nowPlaying }
         let cycles = engine.cycleCount
-        Log.trace("tick playing=\(nowPlaying.sorted()) cycles=\(cycles) status=\(status)")
+        let peak = engine.liveAggregates.flatMap { aggregate in
+            aggregate.taps.compactMap { aggregate.peak(forRouteID: $0.routeID) }
+        }.max() ?? 0
+        Log.trace("tick playing=\(nowPlaying.sorted()) cycles=\(cycles) peak=\(peak) status=\(status)")
         guard status == .active, !engine.liveAggregates.isEmpty else { return }
 
         switch supervisor.tick(isPlaying: !nowPlaying.isEmpty, cycles: cycles, now: now) {
@@ -616,9 +619,6 @@ final class AppModel {
             stopRouting(because: String(localized: "声音通道没有反应"))
         }
 
-        let peak = engine.liveAggregates.flatMap { aggregate in
-            aggregate.taps.compactMap { aggregate.peak(forRouteID: $0.routeID) }
-        }.max() ?? 0
         let hadHeard = health.hasHeardAudio
         switch health.tick(isPlaying: !nowPlaying.isEmpty, peak: peak, now: now) {
         case .fine:

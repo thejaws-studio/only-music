@@ -76,45 +76,64 @@ public struct Supervisor: Sendable {
 /// 发现“看起来正常，其实接到的全是静音”。
 ///
 /// 这时系统不报错，只给一串 0，而音乐原来的声音又被我们关掉了，结果就是哪里都没声音。
-/// 有两种原因：没有录音权限，或者通道坏了（有开发者在新系统上遇到过，要整个拆掉重建才好）。
+/// 有两种原因：没有录音权限，或者通道坏了，要整个拆掉重建才好。
+/// 反正正静着，拆掉重建也听不出来。
 public struct CaptureHealth: Sendable {
     public enum Verdict: Equatable, Sendable {
         case fine
-        /// 以前接到过声音，现在没有了。多半只是暂停，但也可能是通道坏了。
-        /// 反正正静着，拆掉重建也听不出来。
+        /// 通道可能坏了，拆掉重建。
         case rebuild
         /// 从没接到过声音，很可能没有权限。应当停止分流。
         case neverHeard
     }
 
-    /// 静音多久算不正常。很多播放器暂停后还会输出几秒静音。
+    /// 刚开始放就一直静音：macOS 26 上播放器重新打开时，偶尔会接上一个没有声音的通道。
+    /// 歌曲开头也可能本来就静，或者播放器在等网络，所以留一点余地。
+    public static let silentStartLimit: TimeInterval = 2.5
+    /// 放着放着静音了：多半只是暂停。很多播放器暂停后还会输出几秒静音。
     public static let silenceLimit: TimeInterval = 7.5
-    /// 每段静音里，从静音开始或上次重建算起，隔这么久重建一次。都试过就不再折腾。
-    public static let rebuildWaits: [TimeInterval] = [silenceLimit, 30]
+    /// 从静音开始算起，到这些时刻各重建一次。都试过就不再折腾。
+    private static let startSchedule = [silentStartLimit, 10, 40]
+    private static let pauseSchedule = [silenceLimit, 37.5]
+    /// 刚重建完，系统会有一小会儿认为没在放，这不算停下。
+    private static let settling: TimeInterval = 3
 
     public private(set) var hasHeardAudio: Bool
+    /// 这次播放以来听到过声音。
+    private var hasHeardThisTime = false
     private var silentSince: TimeInterval?
     private var rebuilds = 0
+    private var lastRebuild = -TimeInterval.infinity
 
     public init(hasHeardAudio: Bool = false) {
         self.hasHeardAudio = hasHeardAudio
     }
 
     public mutating func tick(isPlaying: Bool, peak: Float, now: TimeInterval) -> Verdict {
-        if peak > 0 { hasHeardAudio = true }
-        guard isPlaying, peak <= 0 else {
-            silentSince = nil
-            rebuilds = 0
+        guard isPlaying else {
+            if now - lastRebuild >= Self.settling { startOver(hasHeard: false) }
+            return .fine
+        }
+        guard peak <= 0 else {
+            hasHeardAudio = true
+            startOver(hasHeard: true)
             return .fine
         }
         let since = silentSince ?? now
         silentSince = since
-        guard hasHeardAudio else {
-            return now - since >= Self.silenceLimit ? .neverHeard : .fine
-        }
-        guard rebuilds < Self.rebuildWaits.count, now - since >= Self.rebuildWaits[rebuilds] else { return .fine }
+        let silence = now - since
+        if !hasHeardAudio, silence >= Self.silenceLimit { return .neverHeard }
+
+        let schedule = hasHeardThisTime ? Self.pauseSchedule : Self.startSchedule
+        guard rebuilds < schedule.count, silence >= schedule[rebuilds] else { return .fine }
         rebuilds += 1
-        silentSince = now
+        lastRebuild = now
         return .rebuild
+    }
+
+    private mutating func startOver(hasHeard: Bool) {
+        hasHeardThisTime = hasHeard
+        silentSince = nil
+        rebuilds = 0
     }
 }

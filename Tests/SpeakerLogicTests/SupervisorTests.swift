@@ -99,9 +99,29 @@ struct SupervisorTests {
     func silentCapture() {
         var health = CaptureHealth()
         let found = verdicts(9, &health) { _ in (true, 0) }
-        #expect(found.map(\.0) == [8])
-        #expect(found.first?.1 == .neverHeard)
+        #expect(found.map(\.0) == [3, 8])
+        #expect(found.map(\.1) == [.rebuild, .neverHeard])
         #expect(!health.hasHeardAudio)
+    }
+
+    @Test("一开始放就是静音，两三秒内就重建")
+    func silentFromTheStart() {
+        var health = CaptureHealth(hasHeardAudio: true)
+        #expect(verdicts(20, &health) { second in (true, second < 4 ? 0 : 0.2) }.map(\.0) == [3])
+        // 停下再放，又从头静音，也一样快。
+        #expect(verdicts(20, &health, from: 20) { second in (second > 25, second < 30 ? 0 : 0.2) }.map(\.0) == [29])
+    }
+
+    @Test("歌曲开头的静音不算")
+    func quietIntro() {
+        var health = CaptureHealth(hasHeardAudio: true)
+        #expect(verdicts(60, &health) { second in (second % 20 != 0, second % 20 < 4 ? 0 : 0.2) }.isEmpty)
+    }
+
+    @Test("一直静音的播放器，重建三次就不再折腾；重建时短暂的停顿不重新算")
+    func silentForever() {
+        var health = CaptureHealth(hasHeardAudio: true)
+        #expect(verdicts(600, &health) { second in (second != 4 && second != 11, 0) }.map(\.0) == [3, 10, 40])
     }
 
     @Test("放着放着变成静音，重建两次，之后不再折腾")
