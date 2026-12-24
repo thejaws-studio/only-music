@@ -11,6 +11,7 @@ import Foundation
 //   audio-check sample-rate <UID> <Hz>        改一台设备的采样率
 //   audio-check volume <UID> [0…1]            查看或设置一台设备的音量，静音时后面多一个 muted
 //   audio-check press <volume-up|volume-down|mute>   像键盘那样按一下音量键
+//   audio-check menu-panel <bundle ID> <次数>   反复点菜单栏图标，数面板开了几次、关了几次
 //   audio-check permission-changed            通知各 App“辅助功能”权限变了，系统设置里改完也会这样通知
 //   audio-check tone <Hz>                     一直放一个音，直到被结束；收到 SIGUSR1 就暂停或继续
 //   audio-check helper-tone <Hz>              自己不出声，让包里的附属程序来放，不少播放器和浏览器就是这样
@@ -22,6 +23,55 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("audio-check: \(message)\n".utf8))
     exit(1)
+}
+
+/// 像人一样反复点菜单栏图标，数面板真的开了几次、关了几次。
+func togglePanel(of bundleID: String, times: Int) -> (opened: Int, closed: Int) {
+    guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first
+    else { fail("没在运行：\(bundleID)") }
+
+    func attribute<T>(_ element: AXUIElement, _ name: String, as: T.Type) -> T? {
+        var value: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, name as CFString, &value)
+        return value as? T
+    }
+    func click() {
+        guard let bar = attribute(AXUIElementCreateApplication(app.processIdentifier), "AXExtrasMenuBar", as: AXUIElement.self),
+              let icon = attribute(bar, "AXChildren", as: [AXUIElement].self)?.first,
+              let position = attribute(icon, "AXPosition", as: AXValue.self),
+              let size = attribute(icon, "AXSize", as: AXValue.self)
+        else { return }
+        var origin = CGPoint.zero
+        var extent = CGSize.zero
+        AXValueGetValue(position, .cgPoint, &origin)
+        AXValueGetValue(size, .cgSize, &extent)
+        let center = CGPoint(x: origin.x + extent.width / 2, y: origin.y + extent.height / 2)
+        for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+            CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: center, mouseButton: .left)?
+                .post(tap: .cghidEventTap)
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+    }
+    /// 面板宽 320，主窗口比它宽得多。
+    func isOpen() -> Bool {
+        let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+        return windows.contains { window in
+            let bounds = window[kCGWindowBounds as String] as? [String: Any]
+            return window[kCGWindowOwnerPID as String] as? pid_t == app.processIdentifier
+                && bounds?["Width"] as? Double == 320
+        }
+    }
+
+    var opened = 0, closed = 0
+    for _ in 0 ..< times where !app.isTerminated {
+        click()
+        Thread.sleep(forTimeInterval: 0.9)
+        if isOpen() { opened += 1 }
+        click()
+        Thread.sleep(forTimeInterval: 0.5)
+        if !isOpen() { closed += 1 }
+    }
+    return (opened, closed)
 }
 
 /// 测试用到的两个音：一个扮演音乐，一个扮演微信。
@@ -172,6 +222,11 @@ func run() throws {
             Thread.sleep(forTimeInterval: 0.03)
         }
 
+    case "menu-panel":
+        guard arguments.count > 2, let times = Int(arguments[2]) else { fail("用法：menu-panel <bundle ID> <次数>") }
+        let (opened, closed) = togglePanel(of: arguments[1], times: times)
+        print("\(opened) \(closed)")
+
     case "permission-changed":
         DistributedNotificationCenter.default().postNotificationName(
             .init("com.apple.accessibility.api"), object: nil, userInfo: nil, deliverImmediately: true
@@ -202,7 +257,7 @@ func run() throws {
         try JSONSerialization.data(withJSONObject: report).write(to: URL(fileURLWithPath: arguments[2]))
 
     default:
-        fail("用法：devices | default-output [UID] | sample-rate <UID> <Hz> | volume <UID> [0…1] | press <键> | permission-changed | tone <Hz> | helper-tone <Hz> | listen <秒> <文件> <UID>...")
+        fail("用法：devices | default-output [UID] | sample-rate <UID> <Hz> | volume <UID> [0…1] | press <键> | menu-panel <bundle ID> <次数> | permission-changed | tone <Hz> | helper-tone <Hz> | listen <秒> <文件> <UID>...")
     }
 }
 

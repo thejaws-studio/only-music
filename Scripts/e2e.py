@@ -104,11 +104,12 @@ def allow_pressing_keys():
 class OnlyMusic:
     launches = 0
 
-    def __init__(self):
+    def __init__(self, *arguments):
         OnlyMusic.launches += 1
         self.log = OUT / f"app-{OnlyMusic.launches}.log"
         self.log.unlink(missing_ok=True)
-        run("open", "-n", "-g", "--env", f"ONLYMUSIC_LOG={self.log}", APP)
+        run("open", "-n", "-g", "--env", f"ONLYMUSIC_LOG={self.log}", APP,
+            *(["--args", *arguments] if arguments else []))
         self.pid = wait_for(self._find_pid, 10)
         self.started = time.time()
         if not self.pid:
@@ -525,6 +526,37 @@ def scenario_volume_keys():
         run(CHECK, "volume", device, "1")
 
 
+def scenario_menu_panel():
+    print("\n== 菜单栏面板")
+    allow_pressing_keys()
+    times = 12
+    for name, language in (("中文", "zh-Hans"), ("英文", "en")):
+        app = OnlyMusic("-AppleLanguages", f"({language})")
+        app.wait_status("active")
+        time.sleep(1.5)
+        counted = run(CHECK, "menu-panel", BUNDLE, times, timeout=90)
+        detail = f"开 / 关 {counted.stdout.strip() or counted.stderr.strip()[-200:]}"
+        if not check(f"{name}：点图标开关 {times} 次都正常", counted.stdout.split() == [str(times)] * 2, detail):
+            app.show_log()
+        app.end()
+
+
+def crash_reports():
+    """系统为崩溃写的报告。测试里强制结束 App 不算崩溃，不会有报告。"""
+    return sorted(Path.home().glob("Library/Logs/DiagnosticReports/OnlyMusic*.ips"))
+
+
+def show_crash(path):
+    """崩溃报告里最有用的部分：原因，和出错时的调用。"""
+    header, _, body = path.read_text().partition("\n")
+    report = json.loads(body)
+    print(f"    {path.name} {report.get('exception')} {report.get('asi')}")
+    frames = report.get("lastExceptionBacktrace") or report["threads"][report["faultingThread"]]["frames"]
+    for frame in frames[:40]:
+        image = report["usedImages"][frame["imageIndex"]].get("name", "?")
+        print(f"      {image}  {frame.get('symbol', hex(frame['imageOffset']))}"[:200])
+
+
 def scenario_denied():
     print("\n== 用户没给权限")
     set_permission(APP, BUNDLE, allowed=False)
@@ -561,7 +593,13 @@ def main():
         scenario_manual_idle_crash()
         scenario_system_trouble()
         scenario_volume_keys()
+        scenario_menu_panel()
         scenario_denied()
+        time.sleep(3)
+        crashes = crash_reports()
+        if not check("从头到尾没有崩溃过", not crashes, f"{len(crashes)} 份崩溃报告"):
+            for path in crashes[:3]:
+                show_crash(path)
     finally:
         for bundle in (MUSIC, CHAT):
             stop_tone(bundle)
