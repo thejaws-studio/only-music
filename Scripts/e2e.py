@@ -173,9 +173,9 @@ def make_tone_app(bundle):
     return app
 
 
-def start_tone(bundle, frequency, through_helper=False):
+def start_tone(bundle, frequency, through_helper=False, silence=0):
     command = "helper-tone" if through_helper else "tone"
-    run("open", "-n", "-g", WORK / f"{bundle}.app", "--args", command, frequency)
+    run("open", "-n", "-g", WORK / f"{bundle}.app", "--args", command, frequency, silence)
     if not wait_for(lambda: run("pgrep", "-f", f"{bundle}.app").stdout.strip(), 5):
         sys.exit(f"{bundle} 没有启动")
 
@@ -413,6 +413,22 @@ def scenario_manual_idle_crash():
             print(f"    六秒后还是不对：{text}")
     slowest = f"，其中 {len(recovered)} 次重建后才好，最慢 {max(recovered):.1f} 秒" if recovered else ""
     if not check(f"反复停放 {REPEATS} 次都分得开", bad == 0, f"{bad} 次不对{slowest}") or recovered:
+        app.show_log()
+
+    # 开头一直静音，App 会以为通道坏了而重建。这时重建不能漏声音，也不能耽误后面的音乐。
+    stop_tone(MUSIC)
+    time.sleep(1.5)
+    seen = len(app.lines())
+    rec = Listening(8)
+    started = time.time()
+    start_tone(MUSIC, 440, silence=5)
+    rec.finish()
+    rebuilt = any("重建通道" in line for line in app.lines()[seen:])
+    ok, text = separated(rec, started + 6.8)
+    leak = rec.seconds_heard(MAC, 1, started)
+    if not check("开头静 5 秒的歌：悄悄重建过，出声后照样分得开", rebuilt and ok and leak == 0,
+                 f"{'重建过' if rebuilt else '没重建'}，{text}；Mac 里漏了约 {leak:.2f} 秒"):
+        print(rec.timeline())
         app.show_log()
 
     stop_tone(MUSIC)

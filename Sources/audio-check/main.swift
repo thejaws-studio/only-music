@@ -13,7 +13,7 @@ import Foundation
 //   audio-check press <volume-up|volume-down|mute>   像键盘那样按一下音量键
 //   audio-check menu-panel <bundle ID> <次数>   反复点菜单栏图标，数面板开了几次、关了几次
 //   audio-check permission-changed            通知各 App“辅助功能”权限变了，系统设置里改完也会这样通知
-//   audio-check tone <Hz>                     一直放一个音，直到被结束；收到 SIGUSR1 就暂停或继续
+//   audio-check tone <Hz> [先静几秒]           一直放一个音，直到被结束；收到 SIGUSR1 就暂停或继续
 //   audio-check helper-tone <Hz>              自己不出声，让包里的附属程序来放，不少播放器和浏览器就是这样
 //   audio-check listen <秒> <文件> <UID>...    同时听几台设备，写出每 50 毫秒里各个音有多响
 
@@ -80,7 +80,8 @@ let probeFrequencies: [Double] = [440, 1000]
 // MARK: - 放音
 
 /// 像普通 App 那样跟着系统默认输出走。
-func playTone(_ frequency: Double) throws -> Never {
+/// `silence`：先放这么多秒静音，像开头很安静的歌，或者还在缓冲的播放器。
+func playTone(_ frequency: Double, silence: Double = 0) throws -> Never {
     let rate = 48000
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("tone-\(Int(frequency)).wav")
     let format = AVAudioFormat(standardFormatWithSampleRate: Double(rate), channels: 2)!
@@ -107,7 +108,9 @@ func playTone(_ frequency: Double) throws -> Never {
     }
     let player = try AVAudioPlayer(contentsOf: url)
     player.numberOfLoops = -1
+    player.volume = silence > 0 ? 0 : 1
     guard player.play() else { fail("放不出声音") }
+    DispatchQueue.main.asyncAfter(deadline: .now() + silence) { player.volume = 1 }
     signal(SIGUSR1, SIG_IGN)
     let toggle = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
     toggle.setEventHandler { if player.isPlaying { player.pause() } else { player.play() } }
@@ -241,8 +244,8 @@ func run() throws {
         helper.waitUntilExit()
 
     case "tone":
-        guard arguments.count > 1, let frequency = Double(arguments[1]) else { fail("用法：tone <Hz>") }
-        try playTone(frequency)
+        guard arguments.count > 1, let frequency = Double(arguments[1]) else { fail("用法：tone <Hz> [先静几秒]") }
+        try playTone(frequency, silence: arguments.count > 2 ? Double(arguments[2]) ?? 0 : 0)
 
     case "listen":
         guard arguments.count > 3, let seconds = Double(arguments[1]) else { fail("用法：listen <秒> <文件> <UID>...") }
