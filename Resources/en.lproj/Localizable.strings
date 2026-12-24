@@ -51,7 +51,13 @@
 "还没选 App" = "No apps selected";
 "其他所有声音" = "Everything else";
 "微信、视频、提示音" = "Messages, videos, alerts";
-"用键盘音量键调节" = "Use the volume keys";
+"键盘音量键" = "Volume keys";
+"键盘音量键调这里" = "Volume keys change this";
+"自动" = "Automatic";
+"放音乐时调音箱，平时调 Mac。" = "Change the speaker while music plays, and the Mac the rest of the time.";
+"音箱连着时一直调音箱。" = "Always change the speaker while it’s connected.";
+"只调 Mac 上的其他声音。" = "Change only the other sounds on the Mac.";
+"还差一步：点下面的按钮，在列表里打开“%@”。它只用来认出音量键，看不到你打的字。" = "One more step: click the button below and turn on “%@” in the list. It’s only used to notice the volume keys. It can’t see what you type.";
 "音箱" = "Speaker";
 "请选择" = "Choose…";
 "%@（未连接）" = "%@ (not connected)";
@@ -135,8 +141,10 @@
 "没有我用的播放器" = "My music app isn’t listed";
 "在主页点“添加播放器”。" = "On the Home page, click Add App.";
 "列表里没有的话，点“从应用程序里选…”。" = "If it isn’t in the list, click Choose from Applications.";
-"键盘音量键调不了音箱" = "The volume keys don’t change the speaker";
-"键盘音量键调的是 Mac 上的其他声音。音箱的音量在主页，或菜单栏小音箱的面板里调。" = "The volume keys control other sounds on the Mac. Change the speaker’s volume on the Home page, or from the speaker icon in the menu bar.";
+"想用键盘音量键调音箱" = "I want the volume keys to change the speaker";
+"在主页把“键盘音量键”改成“自动”或“音箱”。" = "On the Home page, set Volume keys to Automatic or Speaker.";
+"macOS 会问要不要给“辅助功能”权限。打开系统设置，在列表里打开“%@”。" = "macOS asks for the Accessibility permission. Open System Settings and turn on “%@” in the list.";
+"如果开关已经是打开的却没反应，先关掉，再打开一次。" = "If the switch is already on but nothing happens, turn it off and on again.";
 "关掉窗口后，它还在工作吗" = "Does it keep working when I close the window?";
 "还在。它会待在菜单栏，点那个小音箱或程序坞里的图标，就能再打开窗口。不想用了，选“退出”。" = "Yes. It stays in the menu bar. Click the speaker icon there, or the icon in the Dock, to open the window again. To stop it, choose Quit.";
 "菜单栏里的紫色圆点是什么" = "What is the purple dot in the menu bar?";

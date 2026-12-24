@@ -26,7 +26,9 @@ final class AppModel {
     private(set) var speakerUID: String?
     private(set) var speakerName: String?
     private(set) var speakerVolume: Float?
+    private(set) var isSpeakerMuted = false
     private(set) var otherOutputName: String?
+    private(set) var otherOutputSymbol = "speaker.wave.2.fill"
     private(set) var musicApps: [MusicApp] = []
     /// 正在出声、并且被送到音箱的 App。
     private(set) var playing: Set<String> = []
@@ -45,6 +47,21 @@ final class AppModel {
         speakers.contains { $0.isConnected && (speakerUID == nil ? $0.isBluetooth : $0.uid == speakerUID) }
     }
 
+    private(set) var volumeKeysMode = VolumeKeysMode.mac
+    /// 已经在接管音量键。
+    private(set) var isListeningToKeys = false
+
+    /// 要接管音量键，但系统还没允许。
+    var needsAccessibility: Bool { isOn && volumeKeysMode != .mac && !isListeningToKeys }
+
+    /// 现在按音量键，调的是不是音箱。
+    var volumeKeysControlSpeaker: Bool {
+        isListeningToKeys && speakerVolume != nil && volumeKeysMode.controlsSpeaker(
+            isReady: status == .active && routeProblem == nil,
+            isPlaying: !playing.isEmpty
+        )
+    }
+
     var guide: GuideProgress {
         GuideProgress(
             isSpeakerConnected: isSpeakerConnected,
@@ -60,6 +77,11 @@ final class AppModel {
     @ObservationIgnored private var policy = SpeakerPolicy()
     @ObservationIgnored private var supervisor = Supervisor()
     @ObservationIgnored private var health = CaptureHealth()
+    @ObservationIgnored private var stepper = VolumeStepper()
+    @ObservationIgnored private var volumeBeforeMute: Float?
+    @ObservationIgnored private lazy var volumeKeys = VolumeKeys { [weak self] key, isFine in
+        self?.pressed(key, isFine: isFine) ?? false
+    }
     @ObservationIgnored private let engine = RouteEngine()
     @ObservationIgnored private let deviceStore = DeviceStore()
     @ObservationIgnored private let processController = AudioProcessController()
@@ -90,6 +112,7 @@ final class AppModel {
         speakerUID = preferences.speakerUID
         speakerName = preferences.speakerName
         musicApps = preferences.musicApps
+        volumeKeysMode = preferences.volumeKeys
         hasHeardMusic = Preferences.hasHeardAudio
         health = CaptureHealth(hasHeardAudio: hasHeardMusic)
     }
@@ -212,8 +235,79 @@ final class AppModel {
 
     func setSpeakerVolume(_ volume: Float) {
         guard let speakerDevice else { return }
+        if isSpeakerMuted { setSpeakerMuted(false) }
+        volumeBeforeMute = nil
         speakerVolume = volume
         try? DeviceStore.setVolume(volume, of: speakerDevice)
+    }
+
+    private func setSpeakerMuted(_ isMuted: Bool) {
+        guard let speakerDevice, DeviceStore.canMute(of: speakerDevice) else { return }
+        isSpeakerMuted = isMuted
+        try? DeviceStore.setMuted(isMuted, of: speakerDevice)
+    }
+
+    private func toggleSpeakerMute() {
+        guard let speakerDevice, let volume = speakerVolume else { return }
+        if DeviceStore.canMute(of: speakerDevice) {
+            setSpeakerMuted(!isSpeakerMuted)
+        } else if let before = volumeBeforeMute {
+            // 有的音箱没有静音，就把音量调到 0，再按一下还原。
+            setSpeakerVolume(before)
+        } else if volume > 0 {
+            setSpeakerVolume(0)
+            volumeBeforeMute = volume
+        }
+    }
+
+    // MARK: 键盘音量键
+
+    func setVolumeKeysMode(_ mode: VolumeKeysMode) {
+        guard mode != volumeKeysMode else { return }
+        Log.write("音量键：\(mode.rawValue)")
+        volumeKeysMode = mode
+        save()
+        updateVolumeKeys()
+        if needsAccessibility { VolumeKeys.askForPermission() }
+    }
+
+    /// 重新申请一次，并打开系统设置里对应的那一页。
+    func grantAccessibility() {
+        VolumeKeys.askForPermission()
+        SystemSettings.openAccessibility()
+    }
+
+    /// 该接管就接管，不该就放手。用户在系统设置里开关权限后，也靠它发现。
+    private func updateVolumeKeys() {
+        let isWanted = isOn && volumeKeysMode != .mac && VolumeKeys.isAllowed
+        if !isWanted { volumeKeys.stop() }
+        let isListening = isWanted && volumeKeys.start()
+        guard isListening != isListeningToKeys else { return }
+        isListeningToKeys = isListening
+        Log.write(isListening ? "开始接管音量键" : "不再接管音量键")
+    }
+
+    /// 返回 `true` 表示由我们来调，系统就不再调 Mac 的音量。
+    private func pressed(_ key: VolumeKeys.Key, isFine: Bool) -> Bool {
+        guard volumeKeysControlSpeaker else { return false }
+        // 先回答系统，再去调：蓝牙音箱反应慢，不能让键盘等着。
+        Task { self.adjustSpeaker(key, isFine: isFine) }
+        return true
+    }
+
+    private func adjustSpeaker(_ key: VolumeKeys.Key, isFine: Bool) {
+        guard let current = speakerVolume else { return }
+        if key == .mute {
+            toggleSpeakerMute()
+        } else {
+            setSpeakerVolume(stepper.press(up: key == .up, isFine: isFine, current: current, now: now))
+        }
+        Log.trace("音量键 \(key) → \(speakerVolume ?? 0) 静音=\(isSpeakerMuted)")
+        VolumeHUD.shared.show(
+            name: speakerName ?? String(localized: "你的音箱"),
+            volume: speakerVolume ?? 0,
+            isMuted: isSpeakerMuted
+        )
     }
 
     /// 重新接管：点了“恢复”“再试一次”，或刚打开开关。
@@ -275,6 +369,7 @@ final class AppModel {
     func becameActive() {
         launchesAtLogin = SMAppService.mainApp.status == .enabled
         if permission == .denied { refreshPermission() }
+        updateVolumeKeys()
     }
 
     // MARK: - 系统事件
@@ -433,6 +528,7 @@ final class AppModel {
                 reason: "把音乐送到音箱" // 不翻译
             )
         }
+        updateVolumeKeys()
         guard timer == nil else { return }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -447,6 +543,7 @@ final class AppModel {
         recheck?.cancel()
         processChange?.cancel()
         restoreSystemAndStopRouting()
+        updateVolumeKeys()
         playing = []
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
         activity = nil
@@ -494,6 +591,7 @@ final class AppModel {
     private func tick() {
         checkPermission()
         if permission == .denied, now < watchPermissionUntil { refreshPermission() }
+        updateVolumeKeys()
         refreshVolume()
 
         let nowPlaying = engine.playingAppBundleIDs
@@ -574,7 +672,9 @@ final class AppModel {
             ))
         }
         if list != speakers { speakers = list }
-        otherOutputName = snapshot.devices.first { $0.uid == snapshot.world.defaultOutputUID }?.name
+        let otherOutput = snapshot.devices.first { $0.uid == snapshot.world.defaultOutputUID }
+        otherOutputName = otherOutput?.name
+        otherOutputSymbol = otherOutput?.symbol ?? "speaker.wave.2.fill"
         speakerDevice = snapshot.devices.first { $0.uid == speakerUID && $0.canOutput }
         refreshVolume()
     }
@@ -586,6 +686,8 @@ final class AppModel {
             nil
         }
         if volume != speakerVolume { speakerVolume = volume }
+        let isMuted = speakerDevice.flatMap { DeviceStore.isMuted(of: $0) } ?? false
+        if isMuted != isSpeakerMuted { isSpeakerMuted = isMuted }
     }
 
     private func refreshCandidates() {
@@ -600,7 +702,13 @@ final class AppModel {
     }
 
     private func save() {
-        Preferences(isOn: isOn, speakerUID: speakerUID, speakerName: speakerName, musicApps: musicApps).save()
+        Preferences(
+            isOn: isOn,
+            speakerUID: speakerUID,
+            speakerName: speakerName,
+            musicApps: musicApps,
+            volumeKeys: volumeKeysMode
+        ).save()
     }
 
     // MARK: - 诊断信息
@@ -619,6 +727,7 @@ final class AppModel {
         \(AppInfo.name) \(AppInfo.version)
         \(ProcessInfo.processInfo.operatingSystemVersionString)
         状态：\(status)，权限：\(permission)，问题：\(routeProblem ?? "无")
+        音量键：\(volumeKeysMode.rawValue)，在接管：\(isListeningToKeys)
         音乐 App：\(musicApps.filter(\.isOn).map(\.bundleID).joined(separator: "、"))
         正在播放：\(playing.sorted().joined(separator: "、"))
 

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// 点菜单栏图标弹出的小面板：只放最常用的，其余到主窗口里看。
+/// 点菜单栏图标弹出的小面板：平时要动的都在这里，设置和帮助到主窗口里看。
 struct MenuPanel: View {
     let model: AppModel
     @Environment(\.dismiss) private var dismiss
@@ -18,6 +18,16 @@ struct MenuPanel: View {
                 .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
             SpeakerPicker(model: model)
             SpeakerVolume(model: model)
+            Divider()
+            VStack(alignment: .leading, spacing: 10) {
+                Text("从音箱播放的 App").font(.callout).foregroundStyle(.secondary)
+                MusicAppRows(model: model)
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                VolumeKeysPicker(model: model)
+                if model.needsAccessibility { AccessibilityNote(model: model) }
+            }
             Divider()
             HStack {
                 Button("打开主窗口") {

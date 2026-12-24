@@ -51,4 +51,19 @@ extension AudioDeviceInfo {
         }
         return Device(uid: uid, name: name, kind: kind)
     }
+
+    /// 和设备名相配的小图标。内置喇叭的名字里带着 Mac 的型号。
+    var symbol: String {
+        let macs = [
+            "MacBook": "laptopcomputer", "Mac mini": "macmini.fill", "iMac": "desktopcomputer",
+            "Mac Studio": "macstudio.fill", "Mac Pro": "macpro.gen3.fill",
+        ]
+        if let mac = macs.first(where: { name.contains($0.key) }) { return mac.value }
+        return switch transportType {
+        case kAudioDeviceTransportTypeHDMI, kAudioDeviceTransportTypeDisplayPort: "display"
+        case kAudioDeviceTransportTypeBuiltIn, kAudioDeviceTransportTypeBluetooth,
+             kAudioDeviceTransportTypeBluetoothLE: "headphones"
+        default: "speaker.wave.2.fill"
+        }
+    }
 }

@@ -1,3 +1,4 @@
+import AppKit
 import AudioSplitEngine
 import AVFoundation
 import CoreAudio
@@ -8,6 +9,8 @@ import Foundation
 //   audio-check devices                       列出设备
 //   audio-check default-output [UID]          查看或设置系统输出
 //   audio-check sample-rate <UID> <Hz>        改一台设备的采样率
+//   audio-check volume <UID> [0…1]            查看或设置一台设备的音量，静音时后面多一个 muted
+//   audio-check press <volume-up|volume-down|mute>   像键盘那样按一下音量键
 //   audio-check tone <Hz>                     一直放一个音，直到被结束；收到 SIGUSR1 就暂停或继续
 //   audio-check helper-tone <Hz>              自己不出声，让包里的附属程序来放，不少播放器和浏览器就是这样
 //   audio-check listen <秒> <文件> <UID>...    同时听几台设备，写出每 50 毫秒里各个音有多响
@@ -149,6 +152,25 @@ func run() throws {
             operation: "set sample rate"
         )
 
+    case "volume":
+        guard arguments.count > 1, let device = try DeviceStore.device(withUID: arguments[1])
+        else { fail("用法：volume <UID> [0…1]") }
+        if arguments.count > 2, let volume = Float(arguments[2]) { try DeviceStore.setVolume(volume, of: device) }
+        let isMuted = DeviceStore.isMuted(of: device) == true
+        print(String(format: "%.4f", DeviceStore.volume(of: device) ?? -1) + (isMuted ? " muted" : ""))
+
+    case "press":
+        let keys = ["volume-up": 0, "volume-down": 1, "mute": 7]
+        guard arguments.count > 1, let key = keys[arguments[1]] else { fail("用法：press <volume-up|volume-down|mute>") }
+        for state in [0x0A, 0x0B] { // 按下、松开
+            NSEvent.otherEvent(
+                with: .systemDefined, location: .zero, modifierFlags: .init(rawValue: UInt(state) << 8),
+                timestamp: 0, windowNumber: 0, context: nil,
+                subtype: 8, data1: key << 16 | state << 8, data2: -1
+            )?.cgEvent?.post(tap: .cghidEventTap)
+            Thread.sleep(forTimeInterval: 0.03)
+        }
+
     case "helper-tone":
         let helper = Process()
         helper.executableURL = Bundle.main.bundleURL.appending(path: "Contents/Frameworks/Helper.app/Contents/MacOS/tone")
@@ -173,7 +195,7 @@ func run() throws {
         try JSONSerialization.data(withJSONObject: report).write(to: URL(fileURLWithPath: arguments[2]))
 
     default:
-        fail("用法：devices | default-output [UID] | sample-rate <UID> <Hz> | tone <Hz> | helper-tone <Hz> | listen <秒> <文件> <UID>...")
+        fail("用法：devices | default-output [UID] | sample-rate <UID> <Hz> | volume <UID> [0…1] | press <键> | tone <Hz> | helper-tone <Hz> | listen <秒> <文件> <UID>...")
     }
 }
 

@@ -70,8 +70,8 @@ def permission_databases():
     return sorted({line[1:] for line in listing if line.startswith("n/") and line.endswith("com.apple.TCC/TCC.db")})
 
 
-def set_permission(app, bundle, allowed):
-    """写好用户在弹窗里点“允许”或“不允许”之后的结果。"""
+def set_permission(app, bundle, allowed, service="kTCCServiceAudioCapture"):
+    """写好用户在弹窗或系统设置里允许、不允许之后的结果。"""
     text = run("codesign", "-d", "-r-", app)
     requirement = re.search(r"designated => (.+)", text.stdout + text.stderr).group(1)
     blob = WORK / "req.bin"
@@ -80,13 +80,23 @@ def set_permission(app, bundle, allowed):
     sql = (
         "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version,"
         " csreq, indirect_object_identifier, flags, last_modified) VALUES"
-        f" ('kTCCServiceAudioCapture', '{bundle}', 0, {2 if allowed else 0}, 2, 1, X'{code}', 'UNUSED', 0, {int(time.time())});"
+        f" ('{service}', '{bundle}', 0, {2 if allowed else 0}, 2, 1, X'{code}', 'UNUSED', 0, {int(time.time())});"
     )
     for database in permission_databases():
         result = run("sudo", "sqlite3", database, sql)
         print(f"  {'已写入' if result.returncode == 0 else '没能写入'} {database} {result.stderr.strip()}")
     run("sudo", "killall", "-9", "tccd")
     time.sleep(1)
+
+
+def allow_pressing_keys():
+    """让测试工具能像键盘一样发出按键。"""
+    for database in permission_databases():
+        for client in ("/opt/hca/hosted-compute-agent", "/usr/local/opt/runner/provisioner/provisioner", "/bin/bash", CHECK):
+            for service in ("kTCCServiceAccessibility", "kTCCServicePostEvent"):
+                run("sudo", "sqlite3", database,
+                    "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version,"
+                    f" indirect_object_identifier, flags) VALUES ('{service}', '{client}', 1, 2, 4, 1, 'UNUSED', 0);")
 
 
 # ---- 被测 App ----
@@ -438,6 +448,82 @@ def scenario_system_trouble():
     app.end()
 
 
+def volume(device):
+    text = run(CHECK, "volume", device).stdout.split()
+    return float(text[0]) if text else -1.0, "muted" in text
+
+
+def press(key, times=1):
+    for _ in range(times):
+        run(CHECK, "press", key)
+        time.sleep(0.3)
+
+
+def both_volumes():
+    (speaker, speaker_muted), (mac, mac_muted) = volume(SPEAKER), volume(MAC)
+    return speaker, mac, (f"音箱 {speaker:.3f}{' 静音' if speaker_muted else ''}，"
+                          f"Mac {mac:.3f}{' 静音' if mac_muted else ''}")
+
+
+def scenario_volume_keys():
+    print("\n== 键盘音量键")
+    allow_pressing_keys()
+    default_output(MAC)
+    for device in (SPEAKER, MAC):
+        run(CHECK, "volume", device, "0.5")
+    run("defaults", "write", BUNDLE, "volumeKeys", "speaker")
+    app = OnlyMusic()
+    app.wait_status("active")
+    time.sleep(1.5)
+    press("volume-up")
+    speaker, _, text = both_volumes()
+    check("没有辅助功能权限时不接管", abs(speaker - 0.5) < 0.01, text)
+
+    set_permission(APP, BUNDLE, True, service="kTCCServiceAccessibility")
+    listening = wait_for(lambda: any("开始接管音量键" in line for line in app.lines()), 12)
+    if not check("给了权限后，自己开始接管", listening):
+        app.show_log()
+    for device in (SPEAKER, MAC):
+        run(CHECK, "volume", device, "0.5")
+    time.sleep(1.2)
+    press("volume-up", 2)
+    speaker, mac, text = both_volumes()
+    if not check("按两下加，音箱加两格，Mac 不变", abs(speaker - 0.625) < 0.01 and abs(mac - 0.5) < 0.01, text):
+        app.show_log()
+    press("volume-down", 3)
+    speaker, mac, text = both_volumes()
+    check("按三下减，音箱减三格，Mac 不变", abs(speaker - 0.4375) < 0.01 and abs(mac - 0.5) < 0.01, text)
+    press("mute")
+    muted = volume(SPEAKER)[1]
+    press("mute")
+    check("静音键管音箱，再按一下恢复", muted and not volume(SPEAKER)[1] and not volume(MAC)[1], both_volumes()[2])
+    app.end()
+    press("volume-up")
+    speaker, _, text = both_volumes()
+    check("退出后就放手", abs(speaker - 0.4375) < 0.01, text)
+
+    run("defaults", "write", BUNDLE, "volumeKeys", "automatic")
+    app = OnlyMusic()
+    app.wait_status("active")
+    wait_separated(8)
+    time.sleep(1.2)
+    run(CHECK, "volume", SPEAKER, "0.5")
+    time.sleep(1.2)
+    press("volume-up")
+    speaker, _, text = both_volumes()
+    check("自动：放音乐时调音箱", abs(speaker - 0.5625) < 0.01, text)
+    press_play_pause(MUSIC)
+    wait_for(lambda: "playing=[]" in (app.lines() or [""])[-1], 15, step=0.5)
+    press("volume-up")
+    speaker, _, text = both_volumes()
+    check("自动：音乐停了就不碰音箱", abs(speaker - 0.5625) < 0.01, text)
+    press_play_pause(MUSIC)
+    app.end()
+    run("defaults", "delete", BUNDLE, "volumeKeys")
+    for device in (SPEAKER, MAC):
+        run(CHECK, "volume", device, "1")
+
+
 def scenario_denied():
     print("\n== 用户没给权限")
     set_permission(APP, BUNDLE, allowed=False)
@@ -473,6 +559,7 @@ def main():
         scenario_connect_and_quit()
         scenario_manual_idle_crash()
         scenario_system_trouble()
+        scenario_volume_keys()
         scenario_denied()
     finally:
         for bundle in (MUSIC, CHAT):

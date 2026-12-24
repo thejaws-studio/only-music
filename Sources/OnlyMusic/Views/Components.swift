@@ -1,4 +1,5 @@
 import AppKit
+import SpeakerLogic
 import SwiftUI
 
 /// 总开关。
@@ -64,7 +65,7 @@ struct SpeakerVolume: View {
     var body: some View {
         if let volume = model.speakerVolume {
             HStack(spacing: 8) {
-                Image(systemName: "speaker.fill")
+                Image(systemName: model.isSpeakerMuted ? "speaker.slash.fill" : "speaker.fill")
                 Slider(
                     value: Binding(get: { Double(volume) }, set: { model.setSpeakerVolume(Float($0)) }),
                     in: 0 ... 1
@@ -75,6 +76,59 @@ struct SpeakerVolume: View {
             }
             .imageScale(.small)
             .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// 键盘音量键归谁管。
+struct VolumeKeysPicker: View {
+    let model: AppModel
+
+    var body: some View {
+        Picker(selection: Binding(get: { model.volumeKeysMode }, set: { model.setVolumeKeysMode($0) })) {
+            Text("自动").tag(VolumeKeysMode.automatic)
+            Text("音箱").tag(VolumeKeysMode.speaker)
+            Text(verbatim: "Mac").tag(VolumeKeysMode.mac)
+        } label: {
+            Text("键盘音量键")
+            Text(explanation).fixedSize(horizontal: false, vertical: true)
+        }
+        .pickerStyle(.segmented)
+    }
+
+    private var explanation: LocalizedStringKey {
+        switch model.volumeKeysMode {
+        case .automatic: "放音乐时调音箱，平时调 Mac。"
+        case .speaker: "音箱连着时一直调音箱。"
+        case .mac: "只调 Mac 上的其他声音。"
+        }
+    }
+}
+
+/// 标在音量键现在管着的那一边。
+struct VolumeKeysHint: View {
+    var body: some View {
+        Label("键盘音量键调这里", systemImage: "keyboard")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+    }
+}
+
+/// 选了要接管音量键，还差系统的权限。
+struct AccessibilityNote: View {
+    let model: AppModel
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            StatusSymbol(tone: .problem)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("还差一步：点下面的按钮，在列表里打开“\(AppInfo.name)”。它只用来认出音量键，看不到你打的字。")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("打开系统设置") { model.grantAccessibility() }
+            }
+            Spacer(minLength: 0)
         }
     }
 }

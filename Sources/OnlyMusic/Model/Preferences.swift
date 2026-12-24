@@ -1,4 +1,5 @@
 import Foundation
+import SpeakerLogic
 
 struct MusicApp: Identifiable, Hashable {
     var bundleID: String
@@ -33,6 +34,7 @@ struct Preferences {
     var speakerUID: String?
     var speakerName: String?
     var musicApps = MusicApp.presets
+    var volumeKeys = VolumeKeysMode.mac
 
     private static let store = UserDefaults.standard
 
@@ -41,6 +43,7 @@ struct Preferences {
         preferences.isOn = store.bool(forKey: "isOn")
         preferences.speakerUID = store.string(forKey: "speakerUID")
         preferences.speakerName = store.string(forKey: "speakerName")
+        preferences.volumeKeys = store.string(forKey: "volumeKeys").flatMap(VolumeKeysMode.init(rawValue:)) ?? .mac
         if let saved = store.array(forKey: "musicApps") as? [[String: Any]] {
             let apps = saved.compactMap { item -> MusicApp? in
                 guard let bundleID = item["id"] as? String else { return nil }
@@ -61,6 +64,7 @@ struct Preferences {
         Self.store.set(isOn, forKey: "isOn")
         Self.store.set(speakerUID, forKey: "speakerUID")
         Self.store.set(speakerName, forKey: "speakerName")
+        Self.store.set(volumeKeys.rawValue, forKey: "volumeKeys")
         Self.store.set(
             musicApps.map { ["id": $0.bundleID, "name": $0.name, "on": $0.isOn] as [String: Any] },
             forKey: "musicApps"
