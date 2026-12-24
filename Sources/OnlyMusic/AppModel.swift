@@ -124,6 +124,7 @@ final class AppModel {
         isOn = on
         save()
         if on {
+            chooseOnlyBluetoothSpeaker()
             retry()
             startWorking()
         } else {
@@ -141,6 +142,14 @@ final class AppModel {
         Log.write("音箱选为 \(speakerName ?? "无")")
         save()
         retry()
+    }
+
+    /// 还没选音箱、又只连着一台蓝牙音箱时，不用再问。
+    private func chooseOnlyBluetoothSpeaker() {
+        guard speakerUID == nil else { return }
+        let connected = SystemAudio.snapshot(permission: permission).devices
+            .filter { $0.canOutput && $0.logicDevice.kind == .bluetooth }
+        if connected.count == 1 { chooseSpeaker(connected[0].uid) }
     }
 
     func setMusicApp(_ bundleID: String, on: Bool) {
