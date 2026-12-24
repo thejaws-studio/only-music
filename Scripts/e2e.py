@@ -150,18 +150,21 @@ class OnlyMusic:
 
 def make_tone_app(bundle):
     app = WORK / f"{bundle}.app"
-    (app / "Contents/MacOS").mkdir(parents=True)
-    shutil.copy(CHECK, app / "Contents/MacOS/tone")
-    (app / "Contents/Info.plist").write_bytes(plistlib.dumps({
-        "CFBundleIdentifier": bundle, "CFBundleName": bundle, "CFBundleExecutable": "tone",
-        "CFBundlePackageType": "APPL", "LSUIElement": True,
-    }))
-    run("codesign", "--force", "--sign", "-", app)
+    helper = app / "Contents/Frameworks/Helper.app"
+    for path, identifier in ((helper, f"{bundle}.helper"), (app, bundle)):
+        (path / "Contents/MacOS").mkdir(parents=True)
+        shutil.copy(CHECK, path / "Contents/MacOS/tone")
+        (path / "Contents/Info.plist").write_bytes(plistlib.dumps({
+            "CFBundleIdentifier": identifier, "CFBundleName": identifier, "CFBundleExecutable": "tone",
+            "CFBundlePackageType": "APPL", "LSUIElement": True,
+        }))
+        run("codesign", "--force", "--sign", "-", path)
     return app
 
 
-def start_tone(bundle, frequency):
-    run("open", "-n", "-g", WORK / f"{bundle}.app", "--args", "tone", frequency)
+def start_tone(bundle, frequency, through_helper=False):
+    command = "helper-tone" if through_helper else "tone"
+    run("open", "-n", "-g", WORK / f"{bundle}.app", "--args", command, frequency)
     if not wait_for(lambda: run("pgrep", "-f", f"{bundle}.app").stdout.strip(), 5):
         sys.exit(f"{bundle} 没有启动")
 
@@ -356,6 +359,13 @@ def scenario_manual_idle_crash():
             bad += 1
             print(f"    第 {round_number + 1} 次不对：{text}")
     if not check(f"反复停放 {REPEATS} 次都分得开", bad == 0, f"{bad} 次不对"):
+        app.show_log()
+
+    stop_tone(MUSIC)
+    start_tone(MUSIC, 440, through_helper=True)
+    time.sleep(1.5)
+    ok, text = separated(listen(1))
+    if not check("由附属程序出声的播放器也认得", ok, text):
         app.show_log()
 
     app.end(signal.SIGKILL)
