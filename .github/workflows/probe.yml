@@ -1,0 +1,29 @@
+name: 开发测试二
+on: { push: { branches: [claude/artifact-probe] } }
+permissions: { contents: read }
+concurrency: { group: dev2, cancel-in-progress: true }
+jobs:
+  upgrade:
+    name: ${{ matrix.r }}
+    strategy: { fail-fast: false, matrix: { r: [macos-latest] } }
+    runs-on: ${{ matrix.r }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: 编译新旧两版
+        run: |
+          swiftc -O -o probe/ui probe/ui.swift &
+          for v in bad:bfc7e6f fixed:HEAD; do
+            git checkout -q ${v#*:} -- Sources Resources Package.swift; Scripts/make-app.sh 2>&1 | tail -1
+            mkdir -p variants/${v%:*}; cp -R dist/OnlyMusic.app variants/${v%:*}/
+          done; git checkout -q HEAD -- Sources Resources Package.swift; wait
+          swift build -c release --product audio-check 2>&1 | tail -1
+          cp "$(swift build -c release --product audio-check --show-bin-path)/audio-check" dist/
+      - name: 安装虚拟声卡
+        run: |
+          brew install --cask blackhole-2ch blackhole-16ch >/dev/null 2>&1
+          sudo killall coreaudiod
+          for _ in $(seq 20); do dist/audio-check devices | grep -q BlackHole16ch_UID && break; sleep 1; done
+      - name: 反复开关面板
+        run: python3 -u probe/crash3.py fixed bad
