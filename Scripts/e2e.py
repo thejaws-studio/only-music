@@ -334,6 +334,38 @@ def scenario_manual_idle_crash():
     check("App 崩溃时音乐不会没声音", ok, text)
 
 
+def scenario_system_trouble():
+    print("\n== 音箱换采样率、系统音频服务重启")
+    default_output(MAC)
+    app = OnlyMusic()
+    if not check("第三次启动", app.wait_status("active"), f"状态 {app.status()}"):
+        return app.end()
+    time.sleep(1)
+    run(CHECK, "sample-rate", SPEAKER, "44100")
+    time.sleep(3)
+    rec = listen(1.5)
+    ok, text = separated(rec)
+    if not check("音箱换了采样率，音乐不断", ok, text):
+        print(rec.timeline())
+        app.show_log()
+    run(CHECK, "sample-rate", SPEAKER, "48000")
+
+    for bundle in (MUSIC, CHAT):
+        stop_tone(bundle)
+    run("sudo", "killall", "coreaudiod")
+    time.sleep(3)
+    default_output(MAC)
+    start_tone(MUSIC, 440)
+    start_tone(CHAT, 1000)
+    time.sleep(4)
+    rec = listen(1.5)
+    ok, text = separated(rec)
+    if not check("系统音频服务重启后，自己恢复分流", ok, text):
+        print(rec.timeline())
+        app.show_log()
+    app.end()
+
+
 def scenario_denied():
     print("\n== 用户没给权限")
     set_permission(APP, BUNDLE, allowed=False)
@@ -352,6 +384,7 @@ def main():
     try:
         scenario_connect_and_quit()
         scenario_manual_idle_crash()
+        scenario_system_trouble()
         scenario_denied()
     finally:
         for bundle in (MUSIC, CHAT):

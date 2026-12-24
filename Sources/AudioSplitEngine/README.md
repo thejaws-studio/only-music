@@ -7,4 +7,5 @@
 
 - 只取了引擎，没有带界面、存盘和局域网遥控；`AudioSplitShared` 里用到的几个类型并进了本模块。
 - `RouteEngine` 打开了 `kAudioAggregateDeviceTapAutoStartKey`，并新增 `cycleCount`、`playingAppBundleIDs`、`rearm()`。
+- `TapController` 用 `.muted` 代替 `.mutedWhenTapped`，音乐刚响时不会先从 Mac 喇叭漏出来。
 - 内部标识的前缀改成了 `app.onlymusic`。

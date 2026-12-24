@@ -32,10 +32,14 @@ public enum TapController {
     /// Create a tap that mixes the given processes down to stereo and removes
     /// their audio from wherever it was going.
     ///
-    /// `muteBehavior = .mutedWhenTapped` is what makes this a *route* rather than
-    /// a duplicate: the HAL stops sending the tapped processes' audio to the
-    /// hardware for as long as something is reading the tap. Without it you hear
+    /// Muting is what makes this a *route* rather than a duplicate: the HAL stops
+    /// sending the tapped processes' audio to the hardware. Without it you hear
     /// the app twice, once on its original device and once on the destination.
+    ///
+    /// Changed for OnlyMusic: upstream uses `.mutedWhenTapped`, which only mutes
+    /// while the tap is being read. IO here sleeps until the app makes sound, so
+    /// that let the first moments of music out of the Mac's own speakers.
+    /// `.muted` holds for as long as the tap exists.
     public static func createTap(
         name: String,
         processObjectIDs: [AudioObjectID]
@@ -47,7 +51,7 @@ public enum TapController {
         let description = CATapDescription(stereoMixdownOfProcesses: processObjectIDs)
         description.name = name
         description.isPrivate = true
-        description.muteBehavior = .mutedWhenTapped
+        description.muteBehavior = .muted
 
         var tapID = AudioObjectID(kAudioObjectUnknown)
         try CoreAudioError.check(

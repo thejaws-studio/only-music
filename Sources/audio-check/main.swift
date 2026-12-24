@@ -7,6 +7,7 @@ import Foundation
 //
 //   audio-check devices                       列出设备
 //   audio-check default-output [UID]          查看或设置系统输出
+//   audio-check sample-rate <UID> <Hz>        改一台设备的采样率
 //   audio-check tone <Hz>                     一直放一个音，直到被结束
 //   audio-check listen <秒> <文件> <UID>...    同时听几台设备，写出每 50 毫秒里各个音有多响
 
@@ -133,6 +134,17 @@ func run() throws {
         let current = try DeviceStore.defaultOutputDeviceID().flatMap { DeviceStore.info(for: $0) }
         print(current?.uid ?? "none")
 
+    case "sample-rate":
+        guard arguments.count > 2, let rate = Double(arguments[2]),
+              let device = try DeviceStore.device(withUID: arguments[1])
+        else { fail("用法：sample-rate <UID> <Hz>") }
+        try AudioObjects.setValue(
+            device.objectID,
+            AudioObjects.address(kAudioDevicePropertyNominalSampleRate),
+            to: rate,
+            operation: "set sample rate"
+        )
+
     case "tone":
         guard arguments.count > 1, let frequency = Double(arguments[1]) else { fail("用法：tone <Hz>") }
         try playTone(frequency)
@@ -150,7 +162,7 @@ func run() throws {
         try JSONSerialization.data(withJSONObject: report).write(to: URL(fileURLWithPath: arguments[2]))
 
     default:
-        fail("用法：devices | default-output [UID] | tone <Hz> | listen <秒> <文件> <UID>...")
+        fail("用法：devices | default-output [UID] | sample-rate <UID> <Hz> | tone <Hz> | listen <秒> <文件> <UID>...")
     }
 }
 

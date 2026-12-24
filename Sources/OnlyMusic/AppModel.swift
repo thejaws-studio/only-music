@@ -336,6 +336,8 @@ final class AppModel {
     private func routeFailed(_ message: String) {
         routeFailures += 1
         Log.write("分流失败（第 \(routeFailures) 次）：\(message)")
+        // 系统音频服务重启后，旧通道已经失效，修不好，只能从头建。
+        engine.stopAll()
         if routeFailures < Self.maxRouteFailures {
             evaluate(after: 1)
         } else {
