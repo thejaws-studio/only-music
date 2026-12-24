@@ -20,7 +20,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: swift --version
       - name: 单元测试
         run: swift test
@@ -34,15 +34,17 @@ jobs:
           swift build "${args[@]}"
           cp "$(swift build "${args[@]}" --show-bin-path)/audio-check" dist/
           tar -C dist -cf dist/audio-check.tar audio-check
-      - uses: actions/upload-artifact@v4
+      # archive: false 让它按原样保存，网页上下载后只要解压一次。
+      - uses: actions/upload-artifact@v7
         with:
-          name: OnlyMusic
           path: dist/OnlyMusic.zip
+          archive: false
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: audio-check
           path: dist/audio-check.tar
+          archive: false
+          if-no-files-found: error
           retention-days: 3
 
   # 在三个版本的 macOS 上真的放声音、录声音，看音箱里是不是只有音乐。
@@ -59,15 +61,22 @@ jobs:
           - { macos: "macOS 26", runner: macos-26 }
           - { macos: "macOS 27", runner: xcode-27 }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
+          name: OnlyMusic.zip
           path: download
+          skip-decompress: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: audio-check.tar
+          path: download
+          skip-decompress: true
       - name: 解包
         run: |
           mkdir -p dist
-          ditto -x -k download/OnlyMusic/OnlyMusic.zip dist
-          tar -C dist -xf download/audio-check/audio-check.tar
+          ditto -x -k download/OnlyMusic.zip dist
+          tar -C dist -xf download/audio-check.tar
       - name: 安装虚拟声卡
         run: |
           brew install --cask blackhole-2ch blackhole-16ch
@@ -79,7 +88,7 @@ jobs:
           dist/audio-check devices
       - name: 听一听
         run: python3 Scripts/e2e.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: 测试记录-${{ matrix.runner }}
@@ -94,10 +103,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
-          name: OnlyMusic
+          name: OnlyMusic.zip
+          skip-decompress: true
       # 标签可以是推上来的，也可以是在网页上点“发布”时建的，后一种已经有发布页了。
       - name: 发布，下载页写上安装步骤
         run: |
