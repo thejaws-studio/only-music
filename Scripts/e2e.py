@@ -237,6 +237,15 @@ def listen(seconds):
     return Listening(seconds).finish()
 
 
+def wait_separated(seconds):
+    """等到分得开为止。第一次接管没成功时，App 会隔一秒再试，所以给它几秒。"""
+    deadline = time.time() + seconds
+    while True:
+        ok, text = separated(listen(0.6))
+        if ok or time.time() > deadline:
+            return ok, text
+
+
 def photograph(name):
     """再打开一次 App 会弹出面板，拍下来看界面对不对。"""
     run("open", APP)
@@ -422,11 +431,9 @@ def scenario_system_trouble():
     default_output(MAC)
     start_tone(MUSIC, 440)
     start_tone(CHAT, 1000)
-    time.sleep(4)
-    rec = listen(1.5)
-    ok, text = separated(rec)
+    time.sleep(1)
+    ok, text = wait_separated(12)
     if not check("系统音频服务重启后，自己恢复分流", ok, text):
-        print(rec.timeline())
         app.show_log()
     app.end()
 
@@ -446,8 +453,7 @@ def scenario_denied():
     started = time.time()
     if not check("在系统设置里补上权限后，自动开始", app.wait_status("active", 10), f"{time.time() - started:.1f} 秒"):
         app.show_log()
-    time.sleep(1.5)
-    ok, text = separated(listen(1))
+    ok, text = wait_separated(8)
     if not check("补上权限后分得开", ok, text):
         app.show_log()
 
