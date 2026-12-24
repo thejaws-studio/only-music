@@ -60,6 +60,12 @@ def wait_for(condition, seconds, step=0.05):
 
 # ---- 权限 ----
 
+def permission_databases():
+    """系统现在用着的权限数据库。macOS 27 换了位置，所以直接问正在用它的进程。"""
+    listing = run("sudo", "lsof", "-c", "tccd", "-Fn").stdout.splitlines()
+    return sorted({line[1:] for line in listing if line.startswith("n/") and line.endswith("com.apple.TCC/TCC.db")})
+
+
 def set_permission(app, bundle, allowed):
     """写好用户在弹窗里点“允许”或“不允许”之后的结果。"""
     text = run("codesign", "-d", "-r-", app)
@@ -72,11 +78,9 @@ def set_permission(app, bundle, allowed):
         " csreq, indirect_object_identifier, flags, last_modified) VALUES"
         f" ('kTCCServiceAudioCapture', '{bundle}', 0, {2 if allowed else 0}, 2, 1, X'{code}', 'UNUSED', 0, {int(time.time())});"
     )
-    for database in (Path.home() / "Library/Application Support/com.apple.TCC/TCC.db",
-                     Path("/Library/Application Support/com.apple.TCC/TCC.db")):
+    for database in permission_databases():
         result = run("sudo", "sqlite3", database, sql)
-        if result.returncode:
-            print(f"  写权限失败 {database}：{result.stderr.strip()}")
+        print(f"  {'已写入' if result.returncode == 0 else '没能写入'} {database} {result.stderr.strip()}")
     run("sudo", "killall", "-9", "tccd")
     time.sleep(1)
 

@@ -30,8 +30,9 @@ jobs:
           ditto -c -k --keepParent dist/OnlyMusic.app dist/OnlyMusic.zip
       - name: 编译测试工具
         run: |
-          swift build -c release --product audio-check
-          cp .build/release/audio-check dist/
+          args=(-c release --product audio-check --arch arm64 --arch x86_64)
+          swift build "${args[@]}"
+          cp "$(swift build "${args[@]}" --show-bin-path)/audio-check" dist/
           tar -C dist -cf dist/audio-check.tar audio-check
       - uses: actions/upload-artifact@v4
         with:
@@ -54,7 +55,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { macos: "macOS 15", runner: macos-15 }
+          - { macos: "macOS 15 Intel", runner: macos-15-intel }
           - { macos: "macOS 26", runner: macos-26 }
           - { macos: "macOS 27", runner: xcode-27 }
     steps:
