@@ -24,4 +24,4 @@ cp Sources/AudioSplitEngine/LICENSE "$app/Contents/Resources/Licenses/AudioSplit
 # 没有开发者证书时用临时签名（-）。自己用没问题，别人第一次打开要多点一步。
 codesign --force --sign "${CODESIGN_IDENTITY:--}" --entitlements Resources/OnlyMusic.entitlements "$app"
 codesign --verify --strict "$app"
-echo "打包完成：$app（$(lipo -archs "$app/Contents/MacOS/OnlyMusic")）"
+echo "打包完成：${app}（$(lipo -archs "$app/Contents/MacOS/OnlyMusic")）"
