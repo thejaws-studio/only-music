@@ -315,26 +315,41 @@ def scenario_connect_and_quit():
         print("\n".join(app.lines()[-20:]))
         return app.end()
     start_tone(CHAT, 1000)
-    rec = Listening(8)
-    time.sleep(1.5)
+    rec = Listening(9)
+    time.sleep(1)
     music_at = time.time()
     start_tone(MUSIC, 440)
-    time.sleep(3)
+    # 机器忙的时候，打开一个 App 要好几秒，所以等它真的开始放。
+    wait_for(lambda: MUSIC in (app.lines() or [""])[-1], 6, step=0.2)
+    playing_at = time.time()
+    rec.finish()
+    ok, text = separated(rec, playing_at + 0.5)
+    check("音箱里只有音乐，Mac 里只有其他声音", ok, text)
+    print(rec.timeline())
+    leak = rec.seconds_heard(MAC, 1, music_at)
+    check("音乐开头不会先从 Mac 喇叭冒出来", leak <= 0.5, f"约 {leak:.2f} 秒")
+
+    # App 只在音箱刚连上的十秒里抢回来，刚启动也算刚连上。之后再切，就是用户自己的意思。
+    app.end()
+    app = OnlyMusic()
+    app.wait_status("active")
+    time.sleep(1)
+    rec = Listening(6)
+    time.sleep(1)
     switch_at = time.time()
     default_output(SPEAKER)
     back = wait_for(lambda: default_output() == MAC, 3)
     back_after = time.time() - switch_at
     rec.finish()
-    ok, text = separated(rec, music_at + 1.5, switch_at)
-    check("音箱里只有音乐，Mac 里只有其他声音", ok, text)
-    print(rec.timeline())
-    leak = rec.seconds_heard(MAC, 1, music_at, switch_at)
-    check("音乐开头不会先从 Mac 喇叭冒出来", leak <= 0.5, f"约 {leak:.2f} 秒")
-    check("系统自动切到音箱后，马上切回来", back, f"{back_after:.2f} 秒内")
+    if not check("系统自动切到音箱后，马上切回来", back,
+                 f"{back_after:.2f} 秒内，离启动 {switch_at - app.started:.1f} 秒"):
+        app.show_log()
     leak = rec.seconds_heard(SPEAKER, 2, switch_at)
     check("切换瞬间漏进音箱的其他声音很短", leak <= 0.6, f"约 {leak:.2f} 秒")
     ok, text = separated(rec, switch_at + 1.5)
-    check("切回来后仍然分得开", ok, text)
+    if not check("切回来后仍然分得开", ok, text):
+        print(rec.timeline())
+        app.show_log()
     usage = app.cpu_percent()
     check("占用处理器不多", usage < 8, f"{usage:.1f}%")
     photograph("面板-正在播放")
@@ -433,8 +448,7 @@ def scenario_manual_idle_crash():
 
     stop_tone(MUSIC)
     start_tone(MUSIC, 440, through_helper=True)
-    time.sleep(1.5)
-    ok, text = separated(listen(1))
+    ok, text = wait_separated(8)
     if not check("由附属程序出声的播放器也认得", ok, text):
         app.show_log()
 

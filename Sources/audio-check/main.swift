@@ -65,14 +65,24 @@ func togglePanel(of bundleID: String, times: Int) -> (opened: Int, closed: Int) 
         }
     }
 
+    /// 等面板变成想要的样子，最多三秒。之后再停一下，让动画放完。
+    func becomes(open: Bool) -> Bool {
+        for _ in 0 ..< 30 {
+            if isOpen() == open {
+                Thread.sleep(forTimeInterval: 0.3)
+                return true
+            }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        return false
+    }
+
     var opened = 0, closed = 0
     for _ in 0 ..< times where !app.isTerminated {
         click()
-        Thread.sleep(forTimeInterval: 0.9)
-        if isOpen() { opened += 1 }
+        if becomes(open: true) { opened += 1 }
         click()
-        Thread.sleep(forTimeInterval: 0.5)
-        if !isOpen() { closed += 1 }
+        if becomes(open: false) { closed += 1 }
     }
     // 旁白和自动化工具不用鼠标，直接“按下”图标。macOS 26 上只有这样点才崩溃过；
     // macOS 27 上这样点没有反应，所以只看崩不崩，不数开关。
