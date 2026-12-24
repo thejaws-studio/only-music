@@ -3,7 +3,8 @@ name: 编译和测试
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    # 只改文字不用重测。发布见 release.yml。
+    paths-ignore: ["**.md", "docs/**", ".github/workflows/release.yml"]
   pull_request:
   workflow_dispatch:
 
@@ -94,28 +95,3 @@ jobs:
           name: 测试记录-${{ matrix.runner }}
           path: dist/e2e
           retention-days: 14
-
-  release:
-    name: 发布
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, sound]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: OnlyMusic.zip
-          skip-decompress: true
-      # 标签可以是推上来的，也可以是在网页上点“发布”时建的，后一种已经有发布页了。
-      - name: 发布，下载页写上安装步骤
-        run: |
-          awk '/^## /{on = ($2 == "安装")} on' README.md > notes.md
-          action=create
-          gh release view "$TAG" > /dev/null 2>&1 && action=edit
-          gh release "$action" "$TAG" --title "只放音乐 ${TAG#v}" --notes-file notes.md
-          gh release upload "$TAG" OnlyMusic.zip --clobber
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
