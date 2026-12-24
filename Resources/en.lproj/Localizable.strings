@@ -53,7 +53,7 @@
 "微信、视频、提示音" = "Messages, videos, alerts";
 "键盘音量键" = "Volume keys";
 "键盘音量键调这里" = "Volume keys change this";
-"自动" = "Automatic";
+"自动" = "Auto";
 "放音乐时调音箱，平时调 Mac。" = "The speaker while music plays, otherwise the Mac.";
 "音箱连着时一直调音箱。" = "Always the speaker while it’s connected.";
 "只调 Mac 上的其他声音。" = "Only the other sounds on the Mac.";
@@ -144,7 +144,7 @@
 "在主页点“添加播放器”。" = "On the Home page, click Add App.";
 "列表里没有的话，点“从应用程序里选…”。" = "If it isn’t in the list, click Choose from Applications.";
 "想用键盘音量键调音箱" = "I want the volume keys to change the speaker";
-"在主页把“键盘音量键”改成“自动”或“音箱”。" = "On the Home page, set Volume keys to Automatic or Speaker.";
+"在主页把“键盘音量键”改成“自动”或“音箱”。" = "On the Home page, set Volume keys to Auto or Speaker.";
 "macOS 会问要不要让它“控制这台 Mac”，接管音量键必须有这个权限。点“打开系统设置”，再在列表里打开“%@”。" = "macOS asks whether the app may control your Mac. Taking over the volume keys needs that. Click Open System Settings, then turn on “%@” in the list.";
 "如果开关已经是打开的却没反应，回到主页点“允许…”，重新来一次。" = "If the switch is already on but nothing happens, click Allow on the Home page and go through it again.";
 "关掉窗口后，它还在工作吗" = "Does it keep working when I close the window?";

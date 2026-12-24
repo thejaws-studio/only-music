@@ -91,26 +91,41 @@ struct VolumeKeysPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("键盘音量键").accessibilityHidden(true)
-                Spacer()
-                Picker("键盘音量键", selection: Binding(
-                    get: { model.volumeKeysMode },
-                    set: { model.setVolumeKeysMode($0) }
-                )) {
-                    Text("自动").tag(VolumeKeysMode.automatic)
-                    Text("音箱").tag(VolumeKeysMode.speaker)
-                    Text(verbatim: "Mac").tag(VolumeKeysMode.mac)
+            // 一行放不下就分两行。有的语言字长，面板又窄。
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    title
+                    Spacer()
+                    choices
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                VStack(alignment: .leading, spacing: 6) {
+                    title
+                    choices
+                }
             }
             Text(explanation)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var title: some View {
+        Text("键盘音量键").accessibilityHidden(true)
+    }
+
+    private var choices: some View {
+        Picker("键盘音量键", selection: Binding(
+            get: { model.volumeKeysMode },
+            set: { model.setVolumeKeysMode($0) }
+        )) {
+            Text("自动").tag(VolumeKeysMode.automatic)
+            Text("音箱").tag(VolumeKeysMode.speaker)
+            Text(verbatim: "Mac").tag(VolumeKeysMode.mac)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
     }
 
     private var explanation: LocalizedStringKey {

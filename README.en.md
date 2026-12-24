@@ -51,7 +51,7 @@ Open at login, the Dock icon and the app language are in Settings.
 
 On the Home page or in the menu bar panel, choose what the volume keys control:
 
-- **Automatic**: the speaker while music plays, and the Mac the rest of the time.
+- **Auto**: the speaker while music plays, and the Mac the rest of the time.
 - **Speaker**: always the speaker while it's connected.
 - **Mac**: the keys work as usual.
 
