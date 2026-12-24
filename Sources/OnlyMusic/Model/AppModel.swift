@@ -476,7 +476,13 @@ final class AppModel {
 
         do {
             let (result, failures) = try engine.reconcile(routes: routes)
-            for action in result.actions { Log.write(describe(action)) }
+            for action in result.actions {
+                Log.write(describe(action))
+                switch action {
+                case .create, .update: health.connected(now: now)
+                case .destroy: break
+                }
+            }
             if let failure = failures.first {
                 routeFailed(failure.message)
             } else {

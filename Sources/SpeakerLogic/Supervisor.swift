@@ -109,6 +109,12 @@ public struct CaptureHealth: Sendable {
         self.hasHeardAudio = hasHeardAudio
     }
 
+    /// 接上了新的通道。旧通道里听到过声音，不能说明新的也是好的。
+    /// 因为静音而重建出来的不算，那还是同一次静音。
+    public mutating func connected(now: TimeInterval) {
+        if now - lastRebuild >= Self.settling { startOver(hasHeard: false) }
+    }
+
     public mutating func tick(isPlaying: Bool, peak: Float, now: TimeInterval) -> Verdict {
         guard isPlaying else {
             if now - lastRebuild >= Self.settling { startOver(hasHeard: false) }

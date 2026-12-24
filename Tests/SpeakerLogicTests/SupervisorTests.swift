@@ -118,10 +118,27 @@ struct SupervisorTests {
         #expect(verdicts(60, &health) { second in (second % 20 != 0, second % 20 < 4 ? 0 : 0.2) }.isEmpty)
     }
 
-    @Test("一直静音的播放器，重建三次就不再折腾；重建时短暂的停顿不重新算")
+    @Test("播放器退出重开，接上的新通道没有声音，也一样快")
+    func silentAfterReopening() {
+        var health = CaptureHealth()
+        #expect(verdicts(10, &health) { _ in (true, 0.2) }.isEmpty)
+        // 播放器退出后通道就拆掉了，重开之前不会有人来看。
+        health.connected(now: 12)
+        #expect(verdicts(10, &health, from: 12) { _ in (true, 0) }.map(\.0) == [15])
+    }
+
+    @Test("一直静音的播放器，重建三次就不再折腾；自己重建的不重新算")
     func silentForever() {
         var health = CaptureHealth(hasHeardAudio: true)
-        #expect(verdicts(600, &health) { second in (second != 4 && second != 11, 0) }.map(\.0) == [3, 10, 40])
+        var rebuilds: [Int] = []
+        for second in 0 ..< 600 {
+            // 重建后的那一秒，系统常常认为没在放。
+            let isPlaying = rebuilds.last != second - 1
+            guard health.tick(isPlaying: isPlaying, peak: 0, now: Double(second)) == .rebuild else { continue }
+            rebuilds.append(second)
+            health.connected(now: Double(second))
+        }
+        #expect(rebuilds == [3, 10, 40])
     }
 
     @Test("放着放着变成静音，重建两次，之后不再折腾")
