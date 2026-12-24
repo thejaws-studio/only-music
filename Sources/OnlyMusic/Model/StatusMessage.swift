@@ -78,13 +78,17 @@ extension AppModel {
             return StatusMessage(
                 tone: .ready,
                 title: String(localized: "先选一台音箱"),
-                detail: String(localized: "在 Mac 上连好蓝牙音箱，再选中它。")
+                detail: String(localized: "在 Mac 上连好蓝牙音箱，再选中它。"),
+                button: speakers.isEmpty ? String(localized: "打开蓝牙设置") : nil,
+                action: SystemSettings.openBluetooth
             )
         case .waitingForSpeaker:
             return StatusMessage(
                 tone: .ready,
                 title: String(localized: "等\(speaker)连接"),
-                detail: String(localized: "连上后自动开始，不用再操作。")
+                detail: String(localized: "打开音箱，连上后自动开始。"),
+                button: String(localized: "打开蓝牙设置"),
+                action: SystemSettings.openBluetooth
             )
         case .needsPermission where permission == .denied:
             return StatusMessage(

@@ -8,12 +8,12 @@ enum Page: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
-    var title: LocalizedStringKey {
+    var title: String {
         switch self {
-        case .home: "主页"
-        case .guide: "快速上手"
-        case .settings: "设置"
-        case .help: "帮助"
+        case .home: String(localized: "主页")
+        case .guide: String(localized: "快速上手")
+        case .settings: String(localized: "设置")
+        case .help: String(localized: "帮助")
         }
     }
 
@@ -33,7 +33,10 @@ enum Page: String, CaseIterable, Identifiable {
 final class MainWindow {
     static let shared = MainWindow()
 
-    var page = Page.home
+    var page = Page.home {
+        didSet { window?.title = page.title }
+    }
+
     @ObservationIgnored private var window: NSWindow?
 
     func show(_ page: Page? = nil) {
@@ -54,10 +57,12 @@ final class MainWindow {
 
     private func makeWindow() -> NSWindow {
         let content = NSHostingController(rootView: MainView(model: .shared, mainWindow: self))
-        content.sceneBridgingOptions = .all
+        content.sceneBridgingOptions = []
         let window = NSWindow(contentViewController: content)
-        window.title = AppInfo.name
+        window.title = page.title
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        // 空的工具栏也要有：侧边栏才会顶到最上面，和系统设置一个样子。
+        window.toolbar = NSToolbar()
         window.toolbarStyle = .unified
         window.isReleasedWhenClosed = false
         window.setContentSize(NSSize(width: 760, height: 580))

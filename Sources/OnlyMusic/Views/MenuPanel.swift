@@ -19,7 +19,7 @@ struct MenuPanel: View {
             HStack {
                 Text("音箱")
                 Spacer()
-                SpeakerPicker(model: model).fixedSize()
+                SpeakerPicker(model: model)
             }
             SpeakerVolume(model: model)
             Divider()

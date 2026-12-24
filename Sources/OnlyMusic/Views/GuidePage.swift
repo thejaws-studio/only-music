@@ -12,11 +12,9 @@ struct GuidePage: View {
         let guide = model.guide
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("一共四步，做完一步会自动打勾。")
-                    .foregroundStyle(.secondary)
-                    .padding(.bottom, 22)
-                step(.connect, "连上蓝牙音箱", result: speaker) { connect }
-                step(.choose, "选中这台音箱", result: speaker) { choose }
+                introduction.padding(.bottom, 26)
+                step(.connect, "连上蓝牙音箱", result: String(localized: "已连接")) { connect }
+                step(.choose, "选中这台音箱", result: model.speakerName ?? "") { choose }
                 step(.allow, "打开开关，允许转送声音", result: String(localized: "已允许")) { allow }
                 step(.listen, "放首歌试试", result: String(localized: "音乐已经从音箱出来了")) { listen }
                 if guide.current == nil { finished }
@@ -29,7 +27,21 @@ struct GuidePage: View {
         .animation(reduceMotion ? nil : .snappy, value: guide)
     }
 
-    private var speaker: String { model.speakerName ?? "" }
+    /// 新用户第一眼看到的，先说清楚这个 App 是干什么的。
+    private var introduction: some View {
+        HStack(spacing: 16) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 60, height: 60)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text("让音箱只放音乐").font(.title2.weight(.semibold))
+                Text("音乐从蓝牙音箱出来，微信、视频和提示音留在 Mac。跟着下面四步做，做完一步会自动打勾。")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
 
     private func step(
         _ step: GuideStep,
@@ -62,7 +74,7 @@ struct GuidePage: View {
 
     @ViewBuilder private var choose: some View {
         Text("音乐会从选中的音箱出来，其他声音留在 Mac。")
-        SpeakerPicker(model: model).fixedSize()
+        SpeakerPicker(model: model)
     }
 
     @ViewBuilder private var allow: some View {

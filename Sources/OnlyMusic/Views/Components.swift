@@ -16,16 +16,33 @@ struct SpeakerPicker: View {
     let model: AppModel
 
     var body: some View {
-        Picker("音箱", selection: Binding(get: { model.speakerUID }, set: { model.chooseSpeaker($0) })) {
-            if model.speakerUID == nil {
-                Text("请选择").tag(String?.none)
+        Menu {
+            Picker("音箱", selection: Binding(get: { model.speakerUID }, set: { model.chooseSpeaker($0) })) {
+                ForEach(model.speakers) { speaker in
+                    Text(name(of: speaker)).tag(String?.some(speaker.uid))
+                }
             }
-            ForEach(model.speakers) { speaker in
-                Text(speaker.isConnected ? speaker.name : String(localized: "\(speaker.name)（未连接）"))
-                    .tag(String?.some(speaker.uid))
-            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            Divider()
+            Button("蓝牙设置…") { SystemSettings.openBluetooth() }
+        } label: {
+            Label(current, systemImage: "hifispeaker.fill").labelStyle(.titleAndIcon)
         }
-        .labelsHidden()
+        // 表单会把菜单画成没有边框的样子，看不出能点。
+        .menuStyle(.button)
+        .buttonStyle(.bordered)
+        .fixedSize()
+        .accessibilityLabel("音箱")
+        .accessibilityValue(current)
+    }
+
+    private var current: String {
+        model.speakers.first { $0.uid == model.speakerUID }.map(name) ?? String(localized: "请选择")
+    }
+
+    private func name(of speaker: AppModel.Speaker) -> String {
+        speaker.isConnected ? speaker.name : String(localized: "\(speaker.name)（未连接）")
     }
 }
 
@@ -41,6 +58,7 @@ struct SpeakerVolume: View {
                     value: Binding(get: { Double(volume) }, set: { model.setSpeakerVolume(Float($0)) }),
                     in: 0 ... 1
                 )
+                .labelsHidden()
                 .accessibilityLabel("音箱音量")
                 Image(systemName: "speaker.wave.3.fill")
             }
@@ -117,14 +135,6 @@ struct InstalledApp: Identifiable {
     @MainActor
     func open() {
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
-    }
-}
-
-/// 系统设置里的几个页面。
-enum SystemSettings {
-    @MainActor
-    static func openBluetooth() {
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings")!)
     }
 }
 

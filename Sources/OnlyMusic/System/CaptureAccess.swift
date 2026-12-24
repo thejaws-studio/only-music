@@ -80,8 +80,4 @@ enum CaptureAccess {
             Task { @MainActor in completion() }
         }
     }
-
-    static let settingsURL = URL(
-        string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_ScreenCapture"
-    )!
 }

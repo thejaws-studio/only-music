@@ -17,12 +17,8 @@ struct HomePage: View {
             }
             Section("声音去哪儿") {
                 Lane(symbol: "music.note", color: .accentColor, title: "音乐", detail: musicNames) {
-                    if model.speakers.isEmpty {
-                        Button("打开蓝牙设置") { SystemSettings.openBluetooth() }
-                    } else {
-                        SpeakerPicker(model: model)
-                        SpeakerVolume(model: model)
-                    }
+                    SpeakerPicker(model: model)
+                    SpeakerVolume(model: model)
                 }
                 Lane(symbol: "bell.fill", color: .gray, title: "其他所有声音", detail: String(localized: "微信、视频、提示音")) {
                     Label(model.otherOutputName ?? String(localized: "这台 Mac"), systemImage: "laptopcomputer")
@@ -157,6 +153,8 @@ private struct MusicAppRows: View {
             if !model.candidates.isEmpty { Divider() }
             Button("从应用程序里选…") { chooseFromApplications() }
         }
+        .menuStyle(.button)
+        .buttonStyle(.bordered)
         .fixedSize()
     }
 

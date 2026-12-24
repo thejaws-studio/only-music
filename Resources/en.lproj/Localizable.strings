@@ -25,7 +25,7 @@
 "先选一台音箱" = "Choose a speaker";
 "在 Mac 上连好蓝牙音箱，再选中它。" = "Connect a Bluetooth speaker to this Mac, then choose it.";
 "等%@连接" = "Waiting for %@";
-"连上后自动开始，不用再操作。" = "It starts on its own once the speaker connects.";
+"打开音箱，连上后自动开始。" = "Turn the speaker on. It starts on its own once the speaker connects.";
 "还没有录音权限" = "Recording permission is off";
 "在系统设置的“仅系统录音”里打开“%@”，回来会自动开始。" = "Turn on “%@” under “System Audio Recording Only” in System Settings. It starts on its own after that.";
 "打开系统设置" = "Open System Settings";
@@ -56,6 +56,7 @@
 "请选择" = "Choose…";
 "%@（未连接）" = "%@ (not connected)";
 "未知音箱" = "Unknown speaker";
+"蓝牙设置…" = "Bluetooth Settings…";
 "音箱音量" = "Speaker volume";
 "从音箱播放的 App" = "Apps that play on the speaker";
 "网易云音乐" = "NetEase Cloud Music";
@@ -69,7 +70,9 @@
 "添加" = "Add";
 
 /* 快速上手 */
-"一共四步，做完一步会自动打勾。" = "Four steps. Each one checks itself off when it’s done.";
+"让音箱只放音乐" = "Only music on your speaker";
+"音乐从蓝牙音箱出来，微信、视频和提示音留在 Mac。跟着下面四步做，做完一步会自动打勾。" = "Music plays on your Bluetooth speaker. Messages, videos and alerts stay on the Mac. Follow these four steps. Each one checks itself off when it’s done.";
+"已连接" = "Connected";
 "已完成" = "Done";
 "连上蓝牙音箱" = "Connect your Bluetooth speaker";
 "打开音箱，在这台 Mac 的蓝牙设置里连上它。音箱要连 Mac，不是连手机。" = "Turn on the speaker and connect it in this Mac’s Bluetooth settings. It needs to connect to the Mac, not to your phone.";

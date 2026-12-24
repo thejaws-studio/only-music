@@ -232,7 +232,7 @@ final class AppModel {
 
     func grantPermission() {
         if permission == .denied {
-            NSWorkspace.shared.open(CaptureAccess.settingsURL)
+            SystemSettings.openAudioCapture()
             watchPermission()
         } else {
             requestPermission()

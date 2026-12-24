@@ -21,7 +21,6 @@ struct MainView: View {
                 case .help: HelpPage(model: model, mainWindow: mainWindow)
                 }
             }
-            .navigationTitle(mainWindow.page.title)
         }
         .frame(minWidth: 700, minHeight: 480)
         .onAppear { model.viewAppeared() }

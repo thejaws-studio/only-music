@@ -37,7 +37,7 @@ public struct GuideProgress: Equatable, Sendable {
         case .choose: isSpeakerChosen
         // 查不到权限时不拦着，放歌那一步会见分晓。
         case .allow: isOn && (permission == .granted || permission == .unknown)
-        case .listen: isOn && hasHeardMusic
+        case .listen: isDone(.allow) && hasHeardMusic
         }
     }
 

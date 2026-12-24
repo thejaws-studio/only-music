@@ -31,6 +31,9 @@ struct GuideTests {
         progress.isOn = true
         progress.permission = .denied
         #expect(progress.current == .allow)
+        // 以前放成功过也不算数，现在放不出来。
+        progress.hasHeardMusic = true
+        #expect(!progress.isDone(.listen))
     }
 
     @Test("查不到权限时不拦着，让用户放歌试")
