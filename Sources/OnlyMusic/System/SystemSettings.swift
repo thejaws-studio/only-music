@@ -12,11 +12,6 @@ enum SystemSettings {
         open("com.apple.settings.PrivacySecurity.extension?Privacy_ScreenCapture")
     }
 
-    /// “辅助功能”，接管音量键要用。
-    static func openAccessibility() {
-        open("com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility")
-    }
-
     private static func open(_ page: String) {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:\(page)")!)
     }

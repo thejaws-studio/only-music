@@ -57,7 +57,8 @@
 "放音乐时调音箱，平时调 Mac。" = "Change the speaker while music plays, and the Mac the rest of the time.";
 "音箱连着时一直调音箱。" = "Always change the speaker while it’s connected.";
 "只调 Mac 上的其他声音。" = "Change only the other sounds on the Mac.";
-"还差一步：点下面的按钮，在列表里打开“%@”。它只用来认出音量键，看不到你打的字。" = "One more step: click the button below and turn on “%@” in the list. It’s only used to notice the volume keys. It can’t see what you type.";
+"还差一步：点“允许…”，再到系统设置的列表里打开“%@”。它只用来认出音量键，看不到你打的字。" = "One more step: click Allow, then turn on “%@” in the System Settings list. It’s only used to notice the volume keys. It can’t see what you type.";
+"允许…" = "Allow…";
 "音箱" = "Speaker";
 "请选择" = "Choose…";
 "%@（未连接）" = "%@ (not connected)";
@@ -143,8 +144,8 @@
 "列表里没有的话，点“从应用程序里选…”。" = "If it isn’t in the list, click Choose from Applications.";
 "想用键盘音量键调音箱" = "I want the volume keys to change the speaker";
 "在主页把“键盘音量键”改成“自动”或“音箱”。" = "On the Home page, set Volume keys to Automatic or Speaker.";
-"macOS 会问要不要给“辅助功能”权限。打开系统设置，在列表里打开“%@”。" = "macOS asks for the Accessibility permission. Open System Settings and turn on “%@” in the list.";
-"如果开关已经是打开的却没反应，先关掉，再打开一次。" = "If the switch is already on but nothing happens, turn it off and on again.";
+"macOS 会问要不要给“辅助功能”权限。点“打开系统设置”，再在列表里打开“%@”。" = "macOS asks for the Accessibility permission. Click Open System Settings, then turn on “%@” in the list.";
+"如果开关已经是打开的却没反应，回到主页点“允许…”，重新来一次。" = "If the switch is already on but nothing happens, click Allow on the Home page and go through it again.";
 "关掉窗口后，它还在工作吗" = "Does it keep working when I close the window?";
 "还在。它会待在菜单栏，点那个小音箱或程序坞里的图标，就能再打开窗口。不想用了，选“退出”。" = "Yes. It stays in the menu bar. Click the speaker icon there, or the icon in the Dock, to open the window again. To stop it, choose Quit.";
 "菜单栏里的紫色圆点是什么" = "What is the purple dot in the menu bar?";

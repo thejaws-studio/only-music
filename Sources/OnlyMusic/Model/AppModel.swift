@@ -271,10 +271,9 @@ final class AppModel {
         if needsAccessibility { VolumeKeys.askForPermission() }
     }
 
-    /// 重新申请一次，并打开系统设置里对应的那一页。
+    /// 再弹一次系统的申请窗口，它会带用户去系统设置里对应的那一页。
     func grantAccessibility() {
         VolumeKeys.askForPermission()
-        SystemSettings.openAccessibility()
     }
 
     /// 该接管就接管，不该就放手。用户在系统设置里开关权限后，也靠它发现。

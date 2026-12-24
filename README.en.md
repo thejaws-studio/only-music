@@ -36,7 +36,7 @@ macOS treats each new version as a new app, so you need to click Open Anyway and
 |---|---|
 | Connect the speaker | Music plays on the speaker. Everything else stays where it was |
 | Close the window | It keeps working. Open it again from the Dock or the menu bar |
-| Press the volume keys | Other sounds change. The speaker's volume is on the Home page and in the menu bar panel |
+| Press the volume keys | They change the other sounds on the Mac by default. You can point them at the speaker, see below |
 | Switch the Mac's output to the speaker yourself | It pauses instead of fighting you. Switch away or click Resume Music Only to continue |
 | Disconnect the speaker | Music returns to the Mac |
 | Turn it off or quit | Every system setting it changed is put back |
@@ -45,6 +45,17 @@ Apple Music, Spotify, NetEase Cloud Music and QQ Music work out of the box, and 
 You can add a browser too, but then all of the browser's sound goes to the speaker.
 
 Open at login, the Dock icon and the app language are in Settings.
+
+### Change the speaker with the volume keys
+
+On the Home page or in the menu bar panel, choose what the volume keys control:
+
+- **Automatic**: the speaker while music plays, and the Mac the rest of the time.
+- **Speaker**: always the speaker while it's connected.
+- **Mac**: the keys work as usual.
+
+The first two need the Accessibility permission, because macOS only lets apps with that permission take over keys.
+OnlyMusic registers for system keys such as volume and brightness only. It can't see what you type.
 
 ## Troubleshooting
 

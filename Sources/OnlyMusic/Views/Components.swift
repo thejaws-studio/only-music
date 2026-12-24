@@ -122,11 +122,11 @@ struct AccessibilityNote: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             StatusSymbol(tone: .problem)
             VStack(alignment: .leading, spacing: 6) {
-                Text("还差一步：点下面的按钮，在列表里打开“\(AppInfo.name)”。它只用来认出音量键，看不到你打的字。")
+                Text("还差一步：点“允许…”，再到系统设置的列表里打开“\(AppInfo.name)”。它只用来认出音量键，看不到你打的字。")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("打开系统设置") { model.grantAccessibility() }
+                Button("允许…") { model.grantAccessibility() }
             }
             Spacer(minLength: 0)
         }
