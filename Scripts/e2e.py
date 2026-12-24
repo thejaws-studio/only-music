@@ -263,6 +263,31 @@ def prepare():
     default_output(MAC)
 
 
+def dock_presence():
+    """Foreground 是程序坞里有图标，UIElement 是没有。"""
+    found = re.search(r'"(Foreground|UIElement)"', run("lsappinfo", "info", "-only", "ApplicationType", BUNDLE).stdout)
+    return found.group(1) if found else "查不到"
+
+
+def scenario_window():
+    print("\n== 主窗口和程序坞")
+    first = OnlyMusic()
+    opened = wait_for(lambda: any("打开主窗口：home" in line for line in first.lines()), 8)
+    check("打开 App 就有主窗口", opened)
+    check("程序坞里有图标", dock_presence() == "Foreground", dock_presence())
+    second = OnlyMusic()
+    alone = wait_for(lambda: run("pgrep", "-f", PROGRAM).stdout.split() == [str(second.pid)], 8)
+    check("再打开一份时，新的接手，旧的退出", alone and second.pid != first.pid)
+    second.end()
+
+    run("defaults", "write", BUNDLE, "showsDockIcon", "-bool", "NO")
+    app = OnlyMusic()
+    hidden = wait_for(lambda: dock_presence() == "UIElement", 5)
+    check("在设置里关掉后，程序坞里没有图标", hidden, dock_presence())
+    app.end()
+    run("defaults", "delete", BUNDLE, "showsDockIcon")
+
+
 def scenario_connect_and_quit():
     print("\n== 音箱连上、macOS 抢着切输出、然后退出")
     app = OnlyMusic()
@@ -438,6 +463,7 @@ def main():
     prepare()
     set_permission(APP, BUNDLE, allowed=True)
     try:
+        scenario_window()
         scenario_connect_and_quit()
         scenario_manual_idle_crash()
         scenario_system_trouble()

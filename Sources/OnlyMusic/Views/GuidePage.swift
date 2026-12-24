@@ -74,7 +74,7 @@ struct GuidePage: View {
 
     @ViewBuilder private var choose: some View {
         Text("音乐会从选中的音箱出来，其他声音留在 Mac。")
-        SpeakerPicker(model: model)
+        SpeakerPicker(model: model).frame(width: 260)
     }
 
     @ViewBuilder private var allow: some View {

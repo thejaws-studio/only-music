@@ -16,11 +16,7 @@ struct MenuPanel: View {
             StatusCard(message: model.message)
                 .padding(12)
                 .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-            HStack {
-                Text("音箱")
-                Spacer()
-                SpeakerPicker(model: model)
-            }
+            SpeakerPicker(model: model)
             SpeakerVolume(model: model)
             Divider()
             HStack {

@@ -64,8 +64,9 @@ final class MainWindow {
         // 空的工具栏也要有：侧边栏才会顶到最上面，和系统设置一个样子。
         window.toolbar = NSToolbar()
         window.toolbarStyle = .unified
+        window.titlebarSeparatorStyle = .none
         window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 760, height: 580))
+        window.setContentSize(NSSize(width: 780, height: 640))
         window.center()
         window.setFrameAutosaveName("main")
         return window

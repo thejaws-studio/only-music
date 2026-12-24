@@ -153,8 +153,6 @@ private struct MusicAppRows: View {
             if !model.candidates.isEmpty { Divider() }
             Button("从应用程序里选…") { chooseFromApplications() }
         }
-        .menuStyle(.button)
-        .buttonStyle(.bordered)
         .fixedSize()
     }
 

@@ -27,12 +27,21 @@ struct SpeakerPicker: View {
             Divider()
             Button("蓝牙设置…") { SystemSettings.openBluetooth() }
         } label: {
-            Label(current, systemImage: "hifispeaker.fill").labelStyle(.titleAndIcon)
+            HStack(spacing: 7) {
+                Image(systemName: "hifispeaker.fill")
+                Text(current).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(.rect)
         }
-        // 表单会把菜单画成没有边框的样子，看不出能点。
+        // 自己画外框：表单里的菜单默认没有边框，名字长了还会顶出去。
         .menuStyle(.button)
-        .buttonStyle(.bordered)
-        .fixedSize()
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
         .accessibilityLabel("音箱")
         .accessibilityValue(current)
     }
