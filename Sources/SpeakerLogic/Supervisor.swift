@@ -16,7 +16,8 @@ public struct Supervisor: Sendable {
         case giveUp
     }
 
-    public static let stallLimit: TimeInterval = 3
+    /// 蓝牙音箱从休眠到出声要一两秒，给足四秒。每秒看一次，取半秒是为了不受定时抖动影响。
+    public static let stallLimit: TimeInterval = 3.5
     public static let idleLimit: TimeInterval = 20
     /// 卡住时很可能哪里都没声音，所以试两次就算了，十来秒内让音乐回来。
     public static let maxRebuilds = 2
@@ -50,6 +51,7 @@ public struct Supervisor: Sendable {
             guard rebuilds.count < Self.maxRebuilds else { return .giveUp }
             rebuilds.append(now)
             lastCycles = 0
+            stalledSince = now
             return .rebuild
         }
 

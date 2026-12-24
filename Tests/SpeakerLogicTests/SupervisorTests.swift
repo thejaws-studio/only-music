@@ -20,12 +20,24 @@ struct SupervisorTests {
         #expect(actions.isEmpty)
     }
 
-    @Test("音乐在放但通道不动，3 秒后重建")
+    @Test("音乐在放但通道不动，4 秒后重建")
     func stalled() {
         var supervisor = Supervisor()
         let actions = run(10, &supervisor) { (true, $0 < 5 ? UInt64($0) : 4) }
-        #expect(actions.first?.0 == 8)
+        #expect(actions.first?.0 == 9)
         #expect(actions.first?.1 == .rebuild)
+    }
+
+    @Test("定时器有几毫秒抖动，反应时间也不变")
+    func jitter() {
+        for offset in [-0.004, 0.004] {
+            var supervisor = Supervisor()
+            let actions = (0 ..< 20).map { second in
+                supervisor.tick(isPlaying: true, cycles: 0, now: Double(second) + (second % 2 == 0 ? offset : 0))
+            }
+            #expect(actions.firstIndex(of: .rebuild) == 5)
+            #expect(actions.firstIndex(of: .giveUp) == 13)
+        }
     }
 
     @Test("一直救不活就放弃，让音乐从默认设备出来")
@@ -33,7 +45,7 @@ struct SupervisorTests {
         var supervisor = Supervisor()
         let actions = run(40, &supervisor) { _ in (true, 0) }
         #expect(actions.prefix(3).map(\.1) == [.rebuild, .rebuild, .giveUp])
-        #expect(actions[2].0 <= 12)
+        #expect(actions[2].0 <= 13)
     }
 
     @Test("偶尔出一次问题不会累计到放弃")
@@ -43,10 +55,10 @@ struct SupervisorTests {
         for round in 0 ..< 10 {
             let start = round * 100
             actions += run(100, &supervisor, from: start) { second in
-                (true, second - start < 4 ? 1 : UInt64(second))
+                (true, second - start < 6 ? 1 : UInt64(second))
             }.map(\.1)
         }
-        #expect(!actions.contains(.giveUp))
+        #expect(actions == Array(repeating: .rebuild, count: 10))
     }
 
     @Test("音乐停了 20 秒还在空转，歇下来")

@@ -198,7 +198,6 @@ class Listening:
         return sum(0.05 for b in self.data[device]["blocks"]
                    if b[column] > 0.01 and (start is None or b[0] >= start) and (end is None or b[0] < end))
 
-
     def timeline(self):
         """每 50 毫秒一格：空=安静，乐=只有音乐，微=只有微信，混=都有。"""
         rows = []

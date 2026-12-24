@@ -9,6 +9,41 @@ struct StatusMessage {
     var detail: String?
     var button: String?
     var action: (@MainActor () -> Void)?
+
+    init(
+        tone: Tone,
+        title: String,
+        detail: String? = nil,
+        button: String? = nil,
+        action: (@MainActor () -> Void)? = nil
+    ) {
+        self.tone = tone
+        self.title = title.spacedForReading
+        self.detail = detail?.spacedForReading
+        self.button = button
+        self.action = action
+    }
+}
+
+extension String {
+    /// 设备名和 App 名多半是英文，和中文之间空一格才好读：“走 MacBook Pro 扬声器”。
+    var spacedForReading: String {
+        func isChinese(_ character: Character) -> Bool {
+            character.unicodeScalars.allSatisfy { (0x4E00 ... 0x9FFF).contains($0.value) }
+        }
+        func isLatin(_ character: Character) -> Bool {
+            character.isASCII && (character.isLetter || character.isNumber)
+        }
+        var result = ""
+        for character in self {
+            if let last = result.last,
+               isChinese(last) && isLatin(character) || isLatin(last) && isChinese(character) {
+                result.append(" ")
+            }
+            result.append(character)
+        }
+        return result
+    }
 }
 
 extension AppModel {
