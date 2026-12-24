@@ -29,7 +29,9 @@ struct SettingsPage: View {
                     HStack {
                         Text("重新打开后生效。").foregroundStyle(.secondary)
                         Spacer()
-                        Button("现在重新打开") { relaunch(at: .settings) }
+                        if !AppInfo.isInTemporaryPlace {
+                            Button("现在重新打开") { relaunch(at: .settings) }
+                        }
                     }
                 }
             }

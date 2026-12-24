@@ -79,5 +79,7 @@ enum AppInfo {
     /// 跟随语言：中文是“只放音乐”，英文是 OnlyMusic。
     static let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "OnlyMusic"
     static let bundleID = Bundle.main.bundleIdentifier ?? "app.onlymusic"
+    /// 没拖进“应用程序”就打开时，macOS 会让它从临时位置运行，退出后那个位置就没了。
+    static let isInTemporaryPlace = Bundle.main.bundlePath.contains("/AppTranslocation/")
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
 }

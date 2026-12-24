@@ -46,6 +46,7 @@ jobs:
           skip-decompress: true
       - name: 上传，并在下载页写上安装步骤
         run: |
-          awk '/^## /{on = ($2 == "安装")} on' README.md > notes.md
-          gh release edit "$TAG" --title "只放音乐 ${TAG#v}" --notes-file notes.md
+          awk '/^## /{on = ($2 == "安装" || $2 == "更新")} on' README.md > notes.md
+          awk '/^## /{on = ($2 == "Install" || $2 == "Update")} on' README.en.md >> notes.md
+          gh release edit "$TAG" --title "只放音乐 OnlyMusic ${TAG#v}" --notes-file notes.md
           gh release upload "$TAG" OnlyMusic.zip --clobber

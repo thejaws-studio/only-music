@@ -241,8 +241,7 @@ final class AppModel {
 
     func setLaunchesAtLogin(_ on: Bool) {
         loginProblem = nil
-        // 没拖进“应用程序”就打开时，macOS 会让它从临时位置运行，下次开机那个位置就没了。
-        if on, Bundle.main.bundlePath.contains("/AppTranslocation/") {
+        if on, AppInfo.isInTemporaryPlace {
             loginProblem = String(localized: "先退出，把“\(AppInfo.name)”拖进“应用程序”，再重新打开它。")
             return
         }
@@ -269,7 +268,7 @@ final class AppModel {
     }
 
     func viewDisappeared() {
-        visibleViews -= 1
+        visibleViews = max(0, visibleViews - 1)
     }
 
     /// 用户切回这个 App，可能刚从系统设置回来。
