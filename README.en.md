@@ -27,9 +27,10 @@ While music plays, macOS shows a purple dot in the menu bar. It means an app is 
 
 ## Update
 
-Download the new version, drag it into Applications to replace the old one, and open it. A running older version quits by itself.
-macOS treats each new version as a new app, so you need to click Open Anyway and Allow once more.
-If the volume keys change your speaker, also click Allow on the Home page to give that permission again.
+1. Quit the old version: click the speaker icon in the menu bar, then Quit. Finder can't replace the app while it's open.
+2. Download the new version, drag it into Applications to replace the old one, and open it. Your settings are kept.
+3. macOS treats each new version as a new app, so you need to click Open Anyway and Allow once more.
+   If the volume keys change your speaker, also click Allow on the Home page to give that permission again.
 
 ## What to expect
 
