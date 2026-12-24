@@ -480,6 +480,7 @@ def scenario_volume_keys():
     check("没有辅助功能权限时不接管", abs(speaker - 0.5) < 0.01, text)
 
     set_permission(APP, BUNDLE, True, service="kTCCServiceAccessibility")
+    run(CHECK, "permission-changed")
     listening = wait_for(lambda: any("开始接管音量键" in line for line in app.lines()), 12)
     if not check("给了权限后，自己开始接管", listening):
         app.show_log()

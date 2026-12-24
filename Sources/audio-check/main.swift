@@ -11,6 +11,7 @@ import Foundation
 //   audio-check sample-rate <UID> <Hz>        改一台设备的采样率
 //   audio-check volume <UID> [0…1]            查看或设置一台设备的音量，静音时后面多一个 muted
 //   audio-check press <volume-up|volume-down|mute>   像键盘那样按一下音量键
+//   audio-check permission-changed            通知各 App“辅助功能”权限变了，系统设置里改完也会这样通知
 //   audio-check tone <Hz>                     一直放一个音，直到被结束；收到 SIGUSR1 就暂停或继续
 //   audio-check helper-tone <Hz>              自己不出声，让包里的附属程序来放，不少播放器和浏览器就是这样
 //   audio-check listen <秒> <文件> <UID>...    同时听几台设备，写出每 50 毫秒里各个音有多响
@@ -171,6 +172,12 @@ func run() throws {
             Thread.sleep(forTimeInterval: 0.03)
         }
 
+    case "permission-changed":
+        DistributedNotificationCenter.default().postNotificationName(
+            .init("com.apple.accessibility.api"), object: nil, userInfo: nil, deliverImmediately: true
+        )
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
+
     case "helper-tone":
         let helper = Process()
         helper.executableURL = Bundle.main.bundleURL.appending(path: "Contents/Frameworks/Helper.app/Contents/MacOS/tone")
@@ -195,7 +202,7 @@ func run() throws {
         try JSONSerialization.data(withJSONObject: report).write(to: URL(fileURLWithPath: arguments[2]))
 
     default:
-        fail("用法：devices | default-output [UID] | sample-rate <UID> <Hz> | volume <UID> [0…1] | press <键> | tone <Hz> | helper-tone <Hz> | listen <秒> <文件> <UID>...")
+        fail("用法：devices | default-output [UID] | sample-rate <UID> <Hz> | volume <UID> [0…1] | press <键> | permission-changed | tone <Hz> | helper-tone <Hz> | listen <秒> <文件> <UID>...")
     }
 }
 
