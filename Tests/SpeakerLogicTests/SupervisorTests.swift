@@ -85,32 +85,53 @@ struct SupervisorTests {
         #expect(actions.isEmpty)
     }
 
+    /// 每秒看一次，返回有动作的时刻。
+    private func verdicts(_ seconds: Int, _ health: inout CaptureHealth, from start: Int = 0,
+                          state: (Int) -> (isPlaying: Bool, peak: Float)) -> [(Int, CaptureHealth.Verdict)] {
+        (start ..< start + seconds).compactMap { second in
+            let (isPlaying, peak) = state(second)
+            let verdict = health.tick(isPlaying: isPlaying, peak: peak, now: Double(second))
+            return verdict == .fine ? nil : (second, verdict)
+        }
+    }
+
     @Test("从没接到过声音又一直在放，判断为没权限")
     func silentCapture() {
         var health = CaptureHealth()
-        let verdicts = (0 ..< 12).map { health.tick(isPlaying: true, peak: 0, now: Double($0)) }
-        #expect(verdicts.firstIndex(of: true) == Int(CaptureHealth.silenceLimit))
-        #expect(verdicts.last == true)
+        let found = verdicts(9, &health) { _ in (true, 0) }
+        #expect(found.map(\.0) == [8])
+        #expect(found.first?.1 == .neverHeard)
+        #expect(!health.hasHeardAudio)
     }
 
-    @Test("接到过声音之后，静音就是静音")
-    func silenceAfterAudio() {
+    @Test("放着放着变成静音，重建两次，之后不再折腾")
+    func goesSilent() {
         var health = CaptureHealth()
-        let first = health.tick(isPlaying: true, peak: 0.2, now: 0)
-        #expect(!first)
-        for second in 1 ..< 100 {
-            let suspicious = health.tick(isPlaying: true, peak: 0, now: Double(second))
-            #expect(!suspicious)
+        let found = verdicts(600, &health) { second in (true, second < 10 ? 0.2 : 0) }
+        #expect(found.map(\.0) == [18, 48])
+        #expect(found.allSatisfy { $0.1 == .rebuild })
+    }
+
+    @Test("又听到声音之后，下次静音重新算")
+    func recovers() {
+        var health = CaptureHealth()
+        let found = verdicts(200, &health) { second in (true, second % 100 < 80 ? 0.2 : 0) }
+        #expect(found.map(\.0) == [88, 188])
+    }
+
+    @Test("暂停后几秒内关掉输出的播放器，不用重建")
+    func ordinaryPause() {
+        var health = CaptureHealth()
+        let found = verdicts(300, &health) { second in
+            let phase = second % 60
+            return (phase < 37, phase < 30 ? 0.2 : 0)
         }
-        #expect(health.hasHeardAudio)
+        #expect(found.isEmpty)
     }
 
     @Test("没在放音乐时不怀疑")
     func notPlaying() {
         var health = CaptureHealth()
-        for second in 0 ..< 100 {
-            let suspicious = health.tick(isPlaying: false, peak: 0, now: Double(second))
-            #expect(!suspicious)
-        }
+        #expect(verdicts(100, &health) { _ in (false, 0) }.isEmpty)
     }
 }

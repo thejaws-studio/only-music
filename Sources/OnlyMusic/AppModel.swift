@@ -433,8 +433,7 @@ final class AppModel {
             for problem in engine.rearm() { Log.write(problem) }
         case .rebuild:
             Log.write("通道没反应，重建")
-            engine.stopAll()
-            evaluate()
+            rebuildRoute()
         case .giveUp:
             stopRouting(because: "声音通道没有反应")
         }
@@ -443,13 +442,24 @@ final class AppModel {
             aggregate.taps.compactMap { aggregate.peak(forRouteID: $0.routeID) }
         }.max() ?? 0
         let hadHeard = health.hasHeardAudio
-        if health.tick(isPlaying: !nowPlaying.isEmpty, peak: peak, now: now) {
+        switch health.tick(isPlaying: !nowPlaying.isEmpty, peak: peak, now: now) {
+        case .fine:
+            break
+        case .rebuild:
+            Log.write("接到的一直是静音，重建通道")
+            rebuildRoute()
+        case .neverHeard:
             stopRouting(because: "接到的全是静音。请检查系统录音权限，或退出后重新打开")
         }
         if health.hasHeardAudio, !hadHeard {
             Log.write("第一次成功接到声音")
             Preferences.hasHeardAudio = true
         }
+    }
+
+    private func rebuildRoute() {
+        engine.stopAll()
+        evaluate()
     }
 
     /// 宁可让音乐从 Mac 喇叭出来，也不能哪里都没声音。

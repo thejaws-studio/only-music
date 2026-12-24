@@ -18,6 +18,8 @@
 
 图标被刘海挡住时，再双击一次 App 就能打开面板。
 
+放音乐时，菜单栏右上角会多一个紫色圆点。这是 macOS 在提示“有 App 正在接收系统声音”，说明它在工作。
+
 更新版本后，macOS 会把它当成新的 App，需要重新允许一次“系统录音”。
 
 ## 用起来是什么样
@@ -44,7 +46,7 @@ App 崩溃或被强制退出时，系统会自动撤销这一切，音乐回到�
 
 ```bash
 Scripts/make-app.sh
-open dist/OnlyMusic.app
+open dist/只放音乐.app
 ```
 
 `swift test` 运行单元测试。判断逻辑（`Sources/SpeakerLogic`）不依赖 macOS，在 Linux 上也能测。

@@ -1,5 +1,5 @@
 #!/bin/bash
-# 编译并打包成 dist/OnlyMusic.app。
+# 编译并打包成 dist/只放音乐.app。
 #
 #   Scripts/make-app.sh             只编译本机芯片，快
 #   UNIVERSAL=1 Scripts/make-app.sh Apple 芯片和 Intel 都能用，需要完整的 Xcode
@@ -11,7 +11,7 @@ args=(-c release --product OnlyMusic)
 swift build "${args[@]}"
 binary="$(swift build "${args[@]}" --show-bin-path)/OnlyMusic"
 
-app=dist/OnlyMusic.app
+app=dist/只放音乐.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/OnlyMusic"

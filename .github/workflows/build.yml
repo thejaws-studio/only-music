@@ -27,7 +27,7 @@ jobs:
       - name: 打包 App（Apple 芯片和 Intel 通用）
         run: |
           UNIVERSAL=1 Scripts/make-app.sh
-          ditto -c -k --keepParent dist/OnlyMusic.app dist/OnlyMusic.zip
+          ditto -c -k --keepParent dist/只放音乐.app dist/OnlyMusic.zip
       - name: 编译测试工具
         run: |
           args=(-c release --product audio-check --arch arm64 --arch x86_64)

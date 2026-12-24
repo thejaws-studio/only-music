@@ -75,29 +75,46 @@ public struct Supervisor: Sendable {
 
 /// 发现“看起来正常，其实接到的全是静音”。
 ///
-/// 没有录音权限时系统不报错，只给一串 0，而音乐原来的声音又被我们关掉了，
-/// 结果就是哪里都没声音。查得到权限时用不上它；查不到时靠它兜底。
+/// 这时系统不报错，只给一串 0，而音乐原来的声音又被我们关掉了，结果就是哪里都没声音。
+/// 有两种原因：没有录音权限，或者通道坏了（有开发者在新系统上遇到过，要整个拆掉重建才好）。
 public struct CaptureHealth: Sendable {
-    public static let silenceLimit: TimeInterval = 8
+    public enum Verdict: Equatable, Sendable {
+        case fine
+        /// 以前接到过声音，现在没有了。多半只是暂停，但也可能是通道坏了。
+        /// 反正正静着，拆掉重建也听不出来。
+        case rebuild
+        /// 从没接到过声音，很可能没有权限。应当停止分流。
+        case neverHeard
+    }
+
+    /// 静音多久算不正常。很多播放器暂停后还会输出几秒静音。
+    public static let silenceLimit: TimeInterval = 7.5
+    /// 每段静音里，从静音开始或上次重建算起，隔这么久重建一次。都试过就不再折腾。
+    public static let rebuildWaits: [TimeInterval] = [silenceLimit, 30]
 
     public private(set) var hasHeardAudio: Bool
     private var silentSince: TimeInterval?
+    private var rebuilds = 0
 
     public init(hasHeardAudio: Bool = false) {
         self.hasHeardAudio = hasHeardAudio
     }
 
-    /// 返回 `true` 表示很可能没有权限，应当停止分流。
-    ///
-    /// 只要成功接到过一次声音就不再怀疑：很多播放器暂停后还会输出一阵静音。
-    public mutating func tick(isPlaying: Bool, peak: Float, now: TimeInterval) -> Bool {
+    public mutating func tick(isPlaying: Bool, peak: Float, now: TimeInterval) -> Verdict {
         if peak > 0 { hasHeardAudio = true }
-        guard !hasHeardAudio, isPlaying else {
+        guard isPlaying, peak <= 0 else {
             silentSince = nil
-            return false
+            rebuilds = 0
+            return .fine
         }
         let since = silentSince ?? now
         silentSince = since
-        return now - since >= Self.silenceLimit
+        guard hasHeardAudio else {
+            return now - since >= Self.silenceLimit ? .neverHeard : .fine
+        }
+        guard rebuilds < Self.rebuildWaits.count, now - since >= Self.rebuildWaits[rebuilds] else { return .fine }
+        rebuilds += 1
+        silentSince = now
+        return .rebuild
     }
 }

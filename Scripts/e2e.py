@@ -19,11 +19,12 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = ROOT / "dist/OnlyMusic.app"
+APP = ROOT / "dist/只放音乐.app"
 CHECK = Path(os.environ.get("AUDIO_CHECK", ROOT / "dist/audio-check"))
 OUT = Path(os.environ.get("E2E_OUT", ROOT / "dist/e2e"))
 WORK = Path(tempfile.mkdtemp(prefix="onlymusic-e2e-"))
 BUNDLE = "app.onlymusic"
+PROGRAM = "Contents/MacOS/OnlyMusic"
 SPEAKER, MAC = "BlackHole16ch_UID", "BlackHole2ch_UID"
 MUSIC, CHAT = "test.onlymusic.music", "test.onlymusic.chat"
 LOUD, QUIET = 0.05, 0.005
@@ -103,7 +104,7 @@ class OnlyMusic:
 
     @staticmethod
     def _find_pid():
-        found = run("pgrep", "-f", "OnlyMusic.app/Contents/MacOS/OnlyMusic").stdout.split()
+        found = run("pgrep", "-f", PROGRAM).stdout.split()
         return int(found[-1]) if found else None
 
     def lines(self):
@@ -312,8 +313,10 @@ def scenario_manual_idle_crash():
     ok, text = separated(listen(1.5))
     check("切走后自动恢复分流", ok, text)
 
+    # 播放器暂停后会先输出几秒静音，再过 20 秒通道才歇。
     press_play_pause(MUSIC)
-    time.sleep(25)
+    wait_for(lambda: any("让通道歇着" in line for line in app.lines()), 45, step=0.5)
+    time.sleep(1.5)
     before = app.cycles()
     time.sleep(3)
     after = app.cycles()
@@ -414,7 +417,7 @@ def main():
     finally:
         for bundle in (MUSIC, CHAT):
             stop_tone(bundle)
-        run("pkill", "-f", "OnlyMusic.app/Contents/MacOS/OnlyMusic")
+        run("pkill", "-f", PROGRAM)
     failed = [name for name, ok, _ in results if not ok]
     version = run("sw_vers", "-productVersion").stdout.strip()
     summary = [f"### 声音测试（macOS {version}）", "", "| 结果 | 检查 | 实测 |", "|---|---|---|"]
