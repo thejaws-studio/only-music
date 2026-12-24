@@ -29,11 +29,14 @@ struct SpeakerPicker: View {
             Button("蓝牙设置…") { SystemSettings.openBluetooth() }
         } label: {
             HStack(spacing: 7) {
-                Image(systemName: "hifispeaker.fill")
+                Image(systemName: "hifispeaker.fill").accessibilityHidden(true)
                 // 只写名字。连“（未连接）”一起写，长了会被截断，意思就反了。
                 Text(current?.name ?? String(localized: "请选择")).lineLimit(1)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.secondary)
+                Image(systemName: "chevron.up.chevron.down")
+                    .imageScale(.small)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
             .foregroundStyle(current?.isConnected == true ? .primary : .secondary)
             .padding(.horizontal, 9)
