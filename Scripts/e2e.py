@@ -116,6 +116,21 @@ class OnlyMusic:
         found = [m.group(1) for line in self.lines() if (m := re.search(r"cycles=(\d+)", line))]
         return int(found[-1]) if found else None
 
+    def cpu_percent(self, seconds=4):
+        """一段时间里平均用了一个处理器核心的百分之几。"""
+        def used():
+            clock = run("ps", "-o", "cputime=", "-p", self.pid).stdout.strip()
+            total = 0.0
+            for part in clock.replace("-", ":").split(":"):
+                total = total * 60 + float(part)
+            return total
+        before, started = used(), time.time()
+        time.sleep(seconds)
+        return 100 * (used() - before) / (time.time() - started)
+
+    def show_log(self):
+        print("\n".join("    " + line for line in self.lines()[-60:]))
+
     def wait_status(self, status, seconds=8):
         return bool(wait_for(lambda: self.status() == status, seconds))
 
@@ -177,6 +192,16 @@ class Listening:
     def seconds_heard(self, device, column, start=None, end=None):
         return sum(0.05 for b in self.data[device]["blocks"]
                    if b[column] > 0.01 and (start is None or b[0] >= start) and (end is None or b[0] < end))
+
+
+    def timeline(self):
+        """每 50 毫秒一格：空=安静，乐=只有音乐，微=只有微信，混=都有。"""
+        rows = []
+        for device, label in ((SPEAKER, "音箱"), (MAC, "Mac ")):
+            cells = "".join({(0, 0): "·", (1, 0): "乐", (0, 1): "微", (1, 1): "混"}[b[1] > 0.01, b[2] > 0.01]
+                            for b in self.data[device]["blocks"])
+            rows.append(f"    {label} {cells}")
+        return "\n".join(rows)
 
 
 def describe(rec, start=None, end=None):
@@ -247,6 +272,7 @@ def scenario_connect_and_quit():
     rec.finish()
     ok, text = separated(rec, music_at + 1.5, switch_at)
     check("音箱里只有音乐，Mac 里只有其他声音", ok, text)
+    print(rec.timeline())
     leak = rec.seconds_heard(MAC, 1, music_at, switch_at)
     check("音乐开头不会先从 Mac 喇叭冒出来", leak <= 0.5, f"约 {leak:.2f} 秒")
     check("系统自动切到音箱后，马上切回来", back, f"{back_after:.2f} 秒内")
@@ -254,9 +280,9 @@ def scenario_connect_and_quit():
     check("切换瞬间漏进音箱的其他声音很短", leak <= 0.6, f"约 {leak:.2f} 秒")
     ok, text = separated(rec, switch_at + 1.5)
     check("切回来后仍然分得开", ok, text)
+    usage = app.cpu_percent()
+    check("占用处理器不多", usage < 8, f"{usage:.1f}%")
     photograph("面板-正在播放")
-    usage = run("ps", "-o", "%cpu=", "-p", app.pid).stdout.strip()
-    check("占用处理器不多", float(usage or 0) < 10, f"{usage}%")
 
     app.end()
     check("退出后还原系统输出", default_output() == SPEAKER, default_output())
@@ -298,7 +324,9 @@ def scenario_manual_idle_crash():
     start_tone(MUSIC, 440)
     rec.finish()
     ok, text = separated(rec, music_at + 1.5)
-    check("歇了之后再放音乐，照样分得开", ok, text)
+    if not check("歇了之后再放音乐，照样分得开", ok, text):
+        print(rec.timeline())
+        app.show_log()
 
     app.end(signal.SIGKILL)
     time.sleep(1)
