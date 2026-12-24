@@ -9,6 +9,10 @@
 
 需要 macOS 14.4 或更新的版本，Apple 芯片和 Intel 都可以。
 
+<img src="docs/panel.png" width="330" alt="面板：Apple Music 正在音箱播放，其他声音走 Mac">
+
+（测试机上的截图。“测试音箱”和 BlackHole 是测试用的虚拟声卡，你看到的会是自己的音箱和 Mac。）
+
 ## 安装
 
 1. 下载 [OnlyMusic.zip](https://github.com/thejaws-studio/only-music/releases/latest/download/OnlyMusic.zip)，解压后把“只放音乐”拖进“应用程序”。
@@ -35,6 +39,12 @@
 
 默认名单里有 Apple Music、Spotify、网易云音乐和 QQ音乐，其他播放器可以自己添加。
 浏览器也能加，但那样网页里的所有声音都会去音箱。
+
+## 遇到问题
+
+- 音乐没从音箱出来：先看面板上的提示，再把开关关掉重新打开。
+- 还是不行：点“复制诊断信息”，贴到 [Issues](../../issues)。
+  里面只有设备名、App 名和最近的动作，蓝牙地址已打码，没有任何声音内容。
 
 ## 原理
 
