@@ -38,8 +38,9 @@ public enum TapController {
     ///
     /// Changed for OnlyMusic: upstream uses `.mutedWhenTapped`, which only mutes
     /// while the tap is being read. IO here sleeps until the app makes sound, so
-    /// that let the first moments of music out of the Mac's own speakers.
-    /// `.muted` holds for as long as the tap exists.
+    /// that let the first moments of music out of the Mac's own speakers. On
+    /// macOS 27 it also occasionally never muted at all (1 relaunch in 14), so
+    /// the music played in both places. `.muted` holds as long as the tap exists.
     public static func createTap(
         name: String,
         processObjectIDs: [AudioObjectID]

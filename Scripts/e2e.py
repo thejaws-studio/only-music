@@ -6,6 +6,7 @@
 
 会改动系统权限数据库，只应在 GitHub 的一次性机器上运行。
 """
+import functools
 import json
 import os
 import plistlib
@@ -62,6 +63,7 @@ def wait_for(condition, seconds, step=0.05):
 
 # ---- 权限 ----
 
+@functools.cache
 def permission_databases():
     """系统现在用着的权限数据库。macOS 27 换了位置，所以直接问正在用它的进程。"""
     listing = run("sudo", "lsof", "-c", "tccd", "-Fn").stdout.splitlines()

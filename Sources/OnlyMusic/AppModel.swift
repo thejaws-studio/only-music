@@ -195,6 +195,11 @@ final class AppModel {
 
     func setLaunchesAtLogin(_ on: Bool) {
         loginProblem = nil
+        // 没拖进“应用程序”就打开时，macOS 会让它从临时位置运行，下次开机那个位置就没了。
+        if on, Bundle.main.bundlePath.contains("/AppTranslocation/") {
+            loginProblem = "先退出，把“\(AppInfo.name)”拖进“应用程序”，再重新打开它。"
+            return
+        }
         do {
             if on {
                 try SMAppService.mainApp.register()
