@@ -1,0 +1,102 @@
+name: 编译和测试
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: 编译
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - name: 单元测试
+        run: swift test
+      - name: 打包 App（Apple 芯片和 Intel 通用）
+        run: |
+          UNIVERSAL=1 Scripts/make-app.sh
+          ditto -c -k --keepParent dist/OnlyMusic.app dist/OnlyMusic.zip
+      - name: 编译测试工具
+        run: |
+          swift build -c release --product audio-check
+          cp .build/release/audio-check dist/
+          tar -C dist -cf dist/audio-check.tar audio-check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OnlyMusic
+          path: dist/OnlyMusic.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audio-check
+          path: dist/audio-check.tar
+          retention-days: 3
+
+  # 在三个版本的 macOS 上真的放声音、录声音，看音箱里是不是只有音乐。
+  sound:
+    name: 声音测试（${{ matrix.macos }}）
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { macos: "macOS 15", runner: macos-15 }
+          - { macos: "macOS 26", runner: macos-26 }
+          - { macos: "macOS 27", runner: xcode-27 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: download
+      - name: 解包
+        run: |
+          mkdir -p dist
+          ditto -x -k download/OnlyMusic/OnlyMusic.zip dist
+          tar -C dist -xf download/audio-check/audio-check.tar
+      - name: 安装虚拟声卡
+        run: |
+          brew install --cask blackhole-2ch blackhole-16ch
+          sudo killall coreaudiod
+          for _ in $(seq 20); do
+            dist/audio-check devices | grep -q BlackHole16ch_UID && break
+            sleep 1
+          done
+          dist/audio-check devices
+      - name: 听一听
+        run: python3 Scripts/e2e.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 测试记录-${{ matrix.runner }}
+          path: dist/e2e
+          retention-days: 14
+
+  release:
+    name: 发布
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, sound]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: OnlyMusic
+      - run: gh release create "$TAG" OnlyMusic.zip --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}

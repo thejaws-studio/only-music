@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""在真的 macOS 上检查：音箱里只有音乐，其他声音不会漏进去。
+
+两块虚拟声卡 BlackHole 分别扮演蓝牙音箱和 Mac 喇叭，放进去的声音能原样录出来。
+一个 440 Hz 的音扮演音乐 App，一个 1000 Hz 的音扮演微信，然后听两边各有什么。
+
+会改动系统权限数据库，只应在 GitHub 的一次性机器上运行。
+"""
+import json
+import os
+import plistlib
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+APP = ROOT / "dist/OnlyMusic.app"
+CHECK = Path(os.environ.get("AUDIO_CHECK", ROOT / "dist/audio-check"))
+OUT = Path(os.environ.get("E2E_OUT", ROOT / "dist/e2e"))
+WORK = Path(tempfile.mkdtemp(prefix="onlymusic-e2e-"))
+BUNDLE = "app.onlymusic"
+SPEAKER, MAC = "BlackHole16ch_UID", "BlackHole2ch_UID"
+MUSIC, CHAT = "test.onlymusic.music", "test.onlymusic.chat"
+LOUD, QUIET = 0.05, 0.005
+
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append((name, bool(ok), detail))
+    print(f"{'✅' if ok else '❌'} {name}{'：' + detail if detail else ''}", flush=True)
+    return ok
+
+
+def run(*args, **kwargs):
+    kwargs.setdefault("timeout", 30)
+    return subprocess.run([str(a) for a in args], capture_output=True, text=True, **kwargs)
+
+
+def default_output(uid=None):
+    result = run(CHECK, "default-output", *([uid] if uid else []))
+    if result.returncode:
+        sys.exit(f"改不了系统输出：{result.stderr}")
+    return result.stdout.strip()
+
+
+def wait_for(condition, seconds, step=0.05):
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if value := condition():
+            return value
+        time.sleep(step)
+    return condition()
+
+
+# ---- 权限 ----
+
+def set_permission(app, bundle, allowed):
+    """写好用户在弹窗里点“允许”或“不允许”之后的结果。"""
+    text = run("codesign", "-d", "-r-", app)
+    requirement = re.search(r"designated => (.+)", text.stdout + text.stderr).group(1)
+    blob = WORK / "req.bin"
+    run("csreq", "-r-", "-b", blob, input=requirement)
+    code = blob.read_bytes().hex()
+    sql = (
+        "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version,"
+        " csreq, indirect_object_identifier, flags, last_modified) VALUES"
+        f" ('kTCCServiceAudioCapture', '{bundle}', 0, {2 if allowed else 0}, 2, 1, X'{code}', 'UNUSED', 0, {int(time.time())});"
+    )
+    for database in (Path.home() / "Library/Application Support/com.apple.TCC/TCC.db",
+                     Path("/Library/Application Support/com.apple.TCC/TCC.db")):
+        result = run("sudo", "sqlite3", database, sql)
+        if result.returncode:
+            print(f"  写权限失败 {database}：{result.stderr.strip()}")
+    run("sudo", "killall", "-9", "tccd")
+    time.sleep(1)
+
+
+# ---- 被测 App ----
+
+class OnlyMusic:
+    launches = 0
+
+    def __init__(self):
+        OnlyMusic.launches += 1
+        self.log = OUT / f"app-{OnlyMusic.launches}.log"
+        self.log.unlink(missing_ok=True)
+        run("open", "-n", "-g", "--env", f"ONLYMUSIC_LOG={self.log}", APP)
+        self.pid = wait_for(self._find_pid, 10)
+        self.started = time.time()
+        if not self.pid:
+            sys.exit("App 没有启动")
+
+    @staticmethod
+    def _find_pid():
+        found = run("pgrep", "-f", "OnlyMusic.app/Contents/MacOS/OnlyMusic").stdout.split()
+        return int(found[-1]) if found else None
+
+    def lines(self):
+        return self.log.read_text(errors="replace").splitlines() if self.log.exists() else []
+
+    def status(self):
+        found = [m.group(1) for line in self.lines() if (m := re.search(r"状态：\w+ → (\w+)", line))]
+        return found[-1] if found else "off"
+
+    def cycles(self):
+        found = [m.group(1) for line in self.lines() if (m := re.search(r"cycles=(\d+)", line))]
+        return int(found[-1]) if found else None
+
+    def wait_status(self, status, seconds=8):
+        return bool(wait_for(lambda: self.status() == status, seconds))
+
+    def end(self, how=signal.SIGTERM):
+        try:
+            os.kill(self.pid, how)
+        except ProcessLookupError:
+            return
+        wait_for(lambda: self._find_pid() != self.pid, 5)
+
+
+# ---- 扮演音乐和微信的两个 App ----
+
+def make_tone_app(bundle):
+    app = WORK / f"{bundle}.app"
+    (app / "Contents/MacOS").mkdir(parents=True)
+    shutil.copy(CHECK, app / "Contents/MacOS/tone")
+    (app / "Contents/Info.plist").write_bytes(plistlib.dumps({
+        "CFBundleIdentifier": bundle, "CFBundleName": bundle, "CFBundleExecutable": "tone",
+        "CFBundlePackageType": "APPL", "LSUIElement": True,
+    }))
+    run("codesign", "--force", "--sign", "-", app)
+    return app
+
+
+def start_tone(bundle, frequency):
+    run("open", "-n", "-g", WORK / f"{bundle}.app", "--args", "tone", frequency)
+    if not wait_for(lambda: run("pgrep", "-f", f"{bundle}.app").stdout.strip(), 5):
+        sys.exit(f"{bundle} 没有启动")
+
+
+def stop_tone(bundle):
+    run("pkill", "-f", f"{bundle}.app")
+
+
+# ---- 听 ----
+
+class Listening:
+    def __init__(self, seconds):
+        self.file = WORK / f"listen-{time.time()}.json"
+        self.process = subprocess.Popen(
+            [str(CHECK), "listen", str(seconds), str(self.file), SPEAKER, MAC], stderr=subprocess.PIPE, text=True)
+        self.seconds = seconds
+
+    def finish(self):
+        _, error = self.process.communicate(timeout=self.seconds + 20)
+        if self.process.returncode:
+            sys.exit(f"录音失败：{error}")
+        self.data = json.loads(self.file.read_text())
+        shutil.copy(self.file, OUT / self.file.name)
+        return self
+
+    def level(self, device, column, start=None, end=None):
+        """一段时间里某个音的典型响度（中位数）。"""
+        values = sorted(b[column] for b in self.data[device]["blocks"]
+                        if (start is None or b[0] >= start) and (end is None or b[0] < end))
+        return values[len(values) // 2] if values else 0.0
+
+    def seconds_heard(self, device, column, start=None, end=None):
+        return sum(0.05 for b in self.data[device]["blocks"]
+                   if b[column] > 0.01 and (start is None or b[0] >= start) and (end is None or b[0] < end))
+
+
+def describe(rec, start=None, end=None):
+    music = [rec.level(d, 1, start, end) for d in (SPEAKER, MAC)]
+    chat = [rec.level(d, 2, start, end) for d in (SPEAKER, MAC)]
+    return music, chat, (f"音箱里 音乐 {music[0]:.3f} 微信 {chat[0]:.3f}；"
+                         f"Mac 里 音乐 {music[1]:.3f} 微信 {chat[1]:.3f}")
+
+
+def separated(rec, start=None, end=None):
+    music, chat, text = describe(rec, start, end)
+    return music[0] > LOUD and chat[0] < QUIET and music[1] < QUIET and chat[1] > LOUD, text
+
+
+def together(rec, where, start=None, end=None):
+    index = (SPEAKER, MAC).index(where)
+    music, chat, text = describe(rec, start, end)
+    ok = music[index] > LOUD and chat[index] > LOUD and music[1 - index] < QUIET and chat[1 - index] < QUIET
+    return ok, text
+
+
+def listen(seconds):
+    return Listening(seconds).finish()
+
+
+# ---- 测试 ----
+
+def prepare():
+    OUT.mkdir(parents=True, exist_ok=True)
+    devices = run(CHECK, "devices").stdout
+    print(devices)
+    if SPEAKER not in devices or MAC not in devices:
+        sys.exit("没有装好 BlackHole 虚拟声卡")
+    for bundle in (MUSIC, CHAT):
+        make_tone_app(bundle)
+    settings = WORK / "settings.plist"
+    settings.write_bytes(plistlib.dumps({
+        "isOn": True, "speakerUID": SPEAKER, "speakerName": "测试音箱",
+        "musicApps": [{"id": MUSIC, "name": "测试音乐", "on": True}],
+    }))
+    run("defaults", "import", BUNDLE, settings)
+    default_output(MAC)
+
+
+def scenario_connect_and_quit():
+    print("\n== 音箱连上、macOS 抢着切输出、然后退出")
+    app = OnlyMusic()
+    if not check("启动后进入分流状态", app.wait_status("active"), f"状态 {app.status()}"):
+        print("\n".join(app.lines()[-20:]))
+        return app.end()
+    start_tone(CHAT, 1000)
+    rec = Listening(8)
+    time.sleep(1.5)
+    music_at = time.time()
+    start_tone(MUSIC, 440)
+    time.sleep(3)
+    switch_at = time.time()
+    default_output(SPEAKER)
+    back = wait_for(lambda: default_output() == MAC, 3)
+    back_after = time.time() - switch_at
+    rec.finish()
+    ok, text = separated(rec, music_at + 1.5, switch_at)
+    check("音箱里只有音乐，Mac 里只有其他声音", ok, text)
+    leak = rec.seconds_heard(MAC, 1, music_at, switch_at)
+    check("音乐开头不会先从 Mac 喇叭冒出来", leak <= 0.5, f"约 {leak:.2f} 秒")
+    check("系统自动切到音箱后，马上切回来", back, f"{back_after:.2f} 秒内")
+    leak = rec.seconds_heard(SPEAKER, 2, switch_at)
+    check("切换瞬间漏进音箱的其他声音很短", leak <= 0.6, f"约 {leak:.2f} 秒")
+    ok, text = separated(rec, switch_at + 1.5)
+    check("切回来后仍然分得开", ok, text)
+    usage = run("ps", "-o", "%cpu=", "-p", app.pid).stdout.strip()
+    check("占用处理器不多", float(usage or 0) < 10, f"{usage}%")
+
+    app.end()
+    check("退出后还原系统输出", default_output() == SPEAKER, default_output())
+    ok, text = together(listen(1.5), SPEAKER)
+    check("退出后所有声音回到系统设置的地方", ok, text)
+
+
+def scenario_manual_idle_crash():
+    print("\n== 用户手动切换、音乐停很久、App 崩溃")
+    default_output(MAC)
+    app = OnlyMusic()
+    if not check("再次启动", app.wait_status("active"), f"状态 {app.status()}"):
+        return app.end()
+    time.sleep(max(0, app.started + 11 - time.time()))
+    default_output(SPEAKER)
+    check("用户自己选音箱时不抢", app.wait_status("pausedByUser", 3) and default_output() == SPEAKER,
+          f"状态 {app.status()}，输出 {default_output()}")
+    ok, text = together(listen(1.5), SPEAKER)
+    check("这时所有声音都从音箱出来", ok, text)
+    default_output(MAC)
+    app.wait_status("active", 3)
+    time.sleep(0.5)
+    ok, text = separated(listen(1.5))
+    check("切走后自动恢复分流", ok, text)
+
+    stop_tone(MUSIC)
+    time.sleep(25)
+    before = app.cycles()
+    time.sleep(3)
+    after = app.cycles()
+    check("音乐停久了，通道会歇下来", before == after, f"3 秒内处理了 {(after or 0) - (before or 0)} 批")
+    held = [line.strip() for line in run("pmset", "-g", "assertions").stdout.splitlines()
+            if "OnlyMusic" in line or "只放音乐" in line or "app.onlymusic" in line]
+    check("不妨碍 Mac 自动睡眠", not any("PreventUserIdleSystemSleep" in line for line in held), "；".join(held))
+
+    rec = Listening(4)
+    time.sleep(1)
+    music_at = time.time()
+    start_tone(MUSIC, 440)
+    rec.finish()
+    ok, text = separated(rec, music_at + 1.5)
+    check("歇了之后再放音乐，照样分得开", ok, text)
+
+    app.end(signal.SIGKILL)
+    time.sleep(1)
+    ok, text = together(listen(1.5), MAC)
+    check("App 崩溃时音乐不会没声音", ok, text)
+
+
+def scenario_denied():
+    print("\n== 用户没给权限")
+    set_permission(APP, BUNDLE, allowed=False)
+    default_output(MAC)
+    app = OnlyMusic()
+    check("提示需要权限", app.wait_status("needsPermission"), f"状态 {app.status()}")
+    ok, text = together(listen(1.5), MAC)
+    check("没有权限时一切照旧，音乐不会被静音", ok, text)
+    app.end()
+
+
+def main():
+    prepare()
+    set_permission(APP, BUNDLE, allowed=True)
+    try:
+        scenario_connect_and_quit()
+        scenario_manual_idle_crash()
+        scenario_denied()
+    finally:
+        for bundle in (MUSIC, CHAT):
+            stop_tone(bundle)
+        run("pkill", "-f", "OnlyMusic.app/Contents/MacOS/OnlyMusic")
+    failed = [name for name, ok, _ in results if not ok]
+    version = run("sw_vers", "-productVersion").stdout.strip()
+    summary = [f"### 声音测试（macOS {version}）", "", "| 结果 | 检查 | 实测 |", "|---|---|---|"]
+    summary += [f"| {'✅' if ok else '❌'} | {name} | {detail} |" for name, ok, detail in results]
+    (OUT / "summary.md").write_text("\n".join(summary) + "\n")
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a") as file:
+            file.write("\n".join(summary) + "\n")
+    print(f"\n{len(results) - len(failed)}/{len(results)} 项通过")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

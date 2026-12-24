@@ -1,0 +1,157 @@
+import AudioSplitEngine
+import AVFoundation
+import CoreAudio
+import Foundation
+
+// 自动测试用的小工具，不随 App 发布。
+//
+//   audio-check devices                       列出设备
+//   audio-check default-output [UID]          查看或设置系统输出
+//   audio-check tone <Hz>                     一直放一个音，直到被结束
+//   audio-check listen <秒> <文件> <UID>...    同时听几台设备，写出每 50 毫秒里各个音有多响
+
+setvbuf(stdout, nil, _IOLBF, 0)
+let arguments = Array(CommandLine.arguments.dropFirst())
+
+func fail(_ message: String) -> Never {
+    FileHandle.standardError.write(Data("audio-check: \(message)\n".utf8))
+    exit(1)
+}
+
+/// 测试用到的两个音：一个扮演音乐，一个扮演微信。
+let probeFrequencies: [Double] = [440, 1000]
+
+// MARK: - 放音
+
+/// 像普通 App 那样跟着系统默认输出走。
+func playTone(_ frequency: Double) throws -> Never {
+    let rate = 48000
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("tone-\(Int(frequency)).wav")
+    let format = AVAudioFormat(standardFormatWithSampleRate: Double(rate), channels: 2)!
+    let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(rate))!
+    buffer.frameLength = AVAudioFrameCount(rate)
+    for channel in 0 ..< 2 {
+        for frame in 0 ..< rate {
+            // 1 秒里正好是整数个周期，循环时没有接缝。
+            buffer.floatChannelData![channel][frame] =
+                0.25 * Float(sin(2 * Double.pi * frequency * Double(frame) / Double(rate)))
+        }
+    }
+    // 文件要先关上，里面的内容才完整。
+    try autoreleasepool {
+        let file = try AVAudioFile(forWriting: url, settings: [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: rate,
+            AVNumberOfChannelsKey: 2,
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false,
+        ])
+        try file.write(from: buffer)
+    }
+    let player = try AVAudioPlayer(contentsOf: url)
+    player.numberOfLoops = -1
+    guard player.play() else { fail("放不出声音") }
+    print("playing \(Int(frequency)) Hz")
+    withExtendedLifetime(player) { RunLoop.main.run() }
+    exit(0)
+}
+
+// MARK: - 听音
+
+final class Recorder {
+    let device: AudioDeviceInfo
+    private var samples: [Float]
+    private var count = 0
+    private var startedAt: Double = 0
+    private var procID: AudioDeviceIOProcID?
+
+    init(device: AudioDeviceInfo, seconds: Double) {
+        self.device = device
+        samples = [Float](repeating: 0, count: Int(device.nominalSampleRate * (seconds + 1)))
+    }
+
+    func start() {
+        let queue = DispatchQueue(label: "listen.\(device.uid)", qos: .userInteractive)
+        let status = AudioDeviceCreateIOProcIDWithBlock(&procID, device.objectID, queue) { [self] _, input, _, _, _ in
+            if startedAt == 0 { startedAt = Date().timeIntervalSince1970 }
+            let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
+            guard let first = buffers.first, let data = first.mData else { return }
+            let channels = max(Int(first.mNumberChannels), 1)
+            let values = data.assumingMemoryBound(to: Float.self)
+            for frame in 0 ..< Int(first.mDataByteSize) / 4 / channels where count < samples.count {
+                samples[count] = values[frame * channels]
+                count += 1
+            }
+        }
+        guard status == noErr, let procID else { fail("听不了 \(device.name)：\(status)") }
+        guard AudioDeviceStart(device.objectID, procID) == noErr else { fail("启动不了 \(device.name)") }
+    }
+
+    func stop() {
+        guard let procID else { return }
+        AudioDeviceStop(device.objectID, procID)
+        AudioDeviceDestroyIOProcID(device.objectID, procID)
+    }
+
+    /// 某个频率在一段声音里的振幅（Goertzel 算法）。
+    private func amplitude(of frequency: Double, in block: ArraySlice<Float>) -> Double {
+        let coefficient = 2 * cos(2 * Double.pi * frequency / device.nominalSampleRate)
+        var (previous, beforePrevious) = (0.0, 0.0)
+        for sample in block {
+            let current = Double(sample) + coefficient * previous - beforePrevious
+            (beforePrevious, previous) = (previous, current)
+        }
+        let power = previous * previous + beforePrevious * beforePrevious - coefficient * previous * beforePrevious
+        return 2 * max(power, 0).squareRoot() / Double(block.count)
+    }
+
+    func report() -> [String: Any] {
+        let length = Int(device.nominalSampleRate / 20)
+        let blocks = stride(from: 0, to: max(count - length, 0), by: length).map { start -> [Double] in
+            let block = samples[start ..< start + length]
+            return [startedAt + Double(start) / device.nominalSampleRate]
+                + probeFrequencies.map { amplitude(of: $0, in: block) }
+        }
+        return ["name": device.name, "rate": device.nominalSampleRate, "frames": count, "blocks": blocks]
+    }
+}
+
+// MARK: - 入口
+
+@MainActor
+func run() throws {
+    switch arguments.first {
+    case "devices":
+        for device in try DeviceStore.allDevices() {
+            let ports = "\(device.inputChannelCount) 入 \(device.outputChannelCount) 出"
+            print("\(device.uid)\t\(device.name)\t\(device.transportDescription)\t\(ports)")
+        }
+
+    case "default-output":
+        if arguments.count > 1 { try DeviceStore.setDefaultOutputDevice(uid: arguments[1]) }
+        let current = try DeviceStore.defaultOutputDeviceID().flatMap { DeviceStore.info(for: $0) }
+        print(current?.uid ?? "none")
+
+    case "tone":
+        guard arguments.count > 1, let frequency = Double(arguments[1]) else { fail("用法：tone <Hz>") }
+        try playTone(frequency)
+
+    case "listen":
+        guard arguments.count > 3, let seconds = Double(arguments[1]) else { fail("用法：listen <秒> <文件> <UID>...") }
+        let recorders = try arguments[3...].map { uid -> Recorder in
+            guard let device = try DeviceStore.device(withUID: uid) else { fail("没有设备 \(uid)") }
+            return Recorder(device: device, seconds: seconds)
+        }
+        recorders.forEach { $0.start() }
+        Thread.sleep(forTimeInterval: seconds)
+        recorders.forEach { $0.stop() }
+        let report = Dictionary(uniqueKeysWithValues: recorders.map { ($0.device.uid, $0.report()) })
+        try JSONSerialization.data(withJSONObject: report).write(to: URL(fileURLWithPath: arguments[2]))
+
+    default:
+        fail("用法：devices | default-output [UID] | tone <Hz> | listen <秒> <文件> <UID>...")
+    }
+}
+
+do { try MainActor.assumeIsolated { try run() } } catch { fail(String(describing: error)) }
