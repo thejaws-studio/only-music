@@ -2,6 +2,11 @@ import AppKit
 import SpeakerLogic
 import SwiftUI
 
+extension EnvironmentValues {
+    /// 收起菜单栏面板。它盖在所有窗口上面，要弹出别的窗口就得先收起来。在主窗口里什么也不做。
+    @Entry var closePanel: () -> Void = {}
+}
+
 /// 总开关。
 struct MainSwitch: View {
     let model: AppModel
@@ -85,15 +90,27 @@ struct VolumeKeysPicker: View {
     let model: AppModel
 
     var body: some View {
-        Picker(selection: Binding(get: { model.volumeKeysMode }, set: { model.setVolumeKeysMode($0) })) {
-            Text("自动").tag(VolumeKeysMode.automatic)
-            Text("音箱").tag(VolumeKeysMode.speaker)
-            Text(verbatim: "Mac").tag(VolumeKeysMode.mac)
-        } label: {
-            Text("键盘音量键")
-            Text(explanation).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("键盘音量键").accessibilityHidden(true)
+                Spacer()
+                Picker("键盘音量键", selection: Binding(
+                    get: { model.volumeKeysMode },
+                    set: { model.setVolumeKeysMode($0) }
+                )) {
+                    Text("自动").tag(VolumeKeysMode.automatic)
+                    Text("音箱").tag(VolumeKeysMode.speaker)
+                    Text(verbatim: "Mac").tag(VolumeKeysMode.mac)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+            Text(explanation)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .pickerStyle(.segmented)
     }
 
     private var explanation: LocalizedStringKey {
@@ -118,6 +135,7 @@ struct VolumeKeysHint: View {
 /// 选了要接管音量键，还差系统的权限。
 struct AccessibilityNote: View {
     let model: AppModel
+    @Environment(\.closePanel) private var closePanel
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -127,7 +145,10 @@ struct AccessibilityNote: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("允许…") { model.grantAccessibility() }
+                Button("允许…") {
+                    closePanel()
+                    model.grantAccessibility()
+                }
             }
             Spacer(minLength: 0)
         }

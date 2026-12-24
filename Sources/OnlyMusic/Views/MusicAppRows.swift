@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// 哪些 App 的声音去音箱，也可以添加别的播放器。主窗口和菜单栏面板共用。
 struct MusicAppRows: View {
     let model: AppModel
+    @Environment(\.closePanel) private var closePanel
 
     var body: some View {
         let apps = model.musicApps.compactMap { InstalledApp($0) }
@@ -53,6 +54,7 @@ struct MusicAppRows: View {
     }
 
     private func chooseFromApplications() {
+        closePanel()
         // 从菜单栏面板点过来时，我们还不是当前 App，选择窗口会被压在后面。
         NSApp.activate()
         let panel = NSOpenPanel()

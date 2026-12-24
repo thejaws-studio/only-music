@@ -38,6 +38,7 @@ struct MenuPanel: View {
                 Button("退出") { NSApp.terminate(nil) }
             }
         }
+        .environment(\.closePanel) { dismiss() }
         .padding(16)
         .frame(width: 320)
         .onAppear { model.viewAppeared() }

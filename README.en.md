@@ -29,6 +29,7 @@ While music plays, macOS shows a purple dot in the menu bar. It means an app is 
 
 Download the new version, drag it into Applications to replace the old one, and open it. A running older version quits by itself.
 macOS treats each new version as a new app, so you need to click Open Anyway and Allow once more.
+If the volume keys change your speaker, also click Allow on the Home page to give that permission again.
 
 ## What to expect
 
@@ -54,7 +55,7 @@ On the Home page or in the menu bar panel, choose what the volume keys control:
 - **Speaker**: always the speaker while it's connected.
 - **Mac**: the keys work as usual.
 
-The first two need the Accessibility permission, because macOS only lets apps with that permission take over keys.
+The first two need one more permission. macOS asks whether the app may control your Mac, because only then can it take over keys.
 OnlyMusic registers for system keys such as volume and brightness only. It can't see what you type.
 
 ## Troubleshooting
