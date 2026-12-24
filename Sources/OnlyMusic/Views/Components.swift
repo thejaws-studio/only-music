@@ -97,7 +97,8 @@ struct VolumeKeysPicker: View {
     }
 
     private var explanation: LocalizedStringKey {
-        switch model.volumeKeysMode {
+        if model.volumeKeysMode != .mac, model.isSpeakerVolumeFixed { return "这个音箱只能在它自己身上调音量。" }
+        return switch model.volumeKeysMode {
         case .automatic: "放音乐时调音箱，平时调 Mac。"
         case .speaker: "音箱连着时一直调音箱。"
         case .mac: "只调 Mac 上的其他声音。"

@@ -57,6 +57,7 @@
 "放音乐时调音箱，平时调 Mac。" = "Change the speaker while music plays, and the Mac the rest of the time.";
 "音箱连着时一直调音箱。" = "Always change the speaker while it’s connected.";
 "只调 Mac 上的其他声音。" = "Change only the other sounds on the Mac.";
+"这个音箱只能在它自己身上调音量。" = "This speaker’s volume can only be changed on the speaker itself.";
 "还差一步：点“允许…”，再到系统设置的列表里打开“%@”。系统会说成“控制这台 Mac”，其实它只认音量键，看不到你打的字。" = "One more step: click Allow, then turn on “%@” in the System Settings list. macOS calls this controlling your Mac, but the app only notices the volume keys. It can’t see what you type.";
 "允许…" = "Allow…";
 "音箱" = "Speaker";

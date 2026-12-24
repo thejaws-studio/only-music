@@ -21,7 +21,11 @@ final class VolumeHUD {
                 y: area.maxY - panel.frame.height - 10
             ))
         }
-        panel.alphaValue = 1
+        // 直接设透明度停不掉正在进行的淡出，要用时长为 0 的动画顶掉它。
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            panel.animator().alphaValue = 1
+        }
         panel.orderFrontRegardless()
 
         hiding?.cancel()
@@ -36,6 +40,12 @@ final class VolumeHUD {
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.25
             panel?.animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                // 淡出途中又按了一下，就不收。
+                guard let panel = self?.panel, panel.alphaValue == 0 else { return }
+                panel.orderOut(nil)
+            }
         }
     }
 

@@ -62,6 +62,9 @@ final class AppModel {
         )
     }
 
+    /// 有的音箱只能按它自己身上的按钮调音量。
+    var isSpeakerVolumeFixed: Bool { status == .active && speakerVolume == nil }
+
     var guide: GuideProgress {
         GuideProgress(
             isSpeakerConnected: isSpeakerConnected,
@@ -252,12 +255,12 @@ final class AppModel {
         guard let speakerDevice, let volume = speakerVolume else { return }
         if DeviceStore.canMute(of: speakerDevice) {
             setSpeakerMuted(!isSpeakerMuted)
-        } else if let before = volumeBeforeMute {
-            // 有的音箱没有静音，就把音量调到 0，再按一下还原。
-            setSpeakerVolume(before)
         } else if volume > 0 {
+            // 有的音箱没有静音，就把音量调到 0，再按一下还原。
             setSpeakerVolume(0)
             volumeBeforeMute = volume
+        } else if let before = volumeBeforeMute {
+            setSpeakerVolume(before)
         }
     }
 
