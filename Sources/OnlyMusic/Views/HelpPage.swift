@@ -35,7 +35,7 @@ struct HelpPage: View {
                 }
                 Question("想用键盘音量键调音箱") {
                     Line(1, "在主页把“键盘音量键”改成“自动”或“音箱”。")
-                    Line(2, "macOS 会问要不要给“辅助功能”权限。点“打开系统设置”，再在列表里打开“\(AppInfo.name)”。")
+                    Line(2, "macOS 会问要不要让它“控制这台 Mac”，接管音量键必须有这个权限。点“打开系统设置”，再在列表里打开“\(AppInfo.name)”。")
                     Line(3, "如果开关已经是打开的却没反应，回到主页点“允许…”，重新来一次。")
                     Button("去主页") { mainWindow.show(.home) }
                 }

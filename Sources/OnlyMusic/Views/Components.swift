@@ -122,7 +122,7 @@ struct AccessibilityNote: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             StatusSymbol(tone: .problem)
             VStack(alignment: .leading, spacing: 6) {
-                Text("还差一步：点“允许…”，再到系统设置的列表里打开“\(AppInfo.name)”。它只用来认出音量键，看不到你打的字。")
+                Text("还差一步：点“允许…”，再到系统设置的列表里打开“\(AppInfo.name)”。系统会说成“控制这台 Mac”，其实它只认音量键，看不到你打的字。")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

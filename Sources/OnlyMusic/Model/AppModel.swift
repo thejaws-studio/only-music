@@ -80,7 +80,7 @@ final class AppModel {
     @ObservationIgnored private var stepper = VolumeStepper()
     @ObservationIgnored private var volumeBeforeMute: Float?
     @ObservationIgnored private lazy var volumeKeys = VolumeKeys { [weak self] key, isFine in
-        self?.pressed(key, isFine: isFine) ?? false
+        self?.adjustSpeaker(key, isFine: isFine)
     }
     @ObservationIgnored private let engine = RouteEngine()
     @ObservationIgnored private let deviceStore = DeviceStore()
@@ -113,6 +113,7 @@ final class AppModel {
         speakerName = preferences.speakerName
         musicApps = preferences.musicApps
         volumeKeysMode = preferences.volumeKeys
+        followVolumeKeysOwner()
         hasHeardMusic = Preferences.hasHeardAudio
         health = CaptureHealth(hasHeardAudio: hasHeardMusic)
     }
@@ -286,12 +287,12 @@ final class AppModel {
         Log.write(isListening ? "开始接管音量键" : "不再接管音量键")
     }
 
-    /// 返回 `true` 表示由我们来调，系统就不再调 Mac 的音量。
-    private func pressed(_ key: VolumeKeys.Key, isFine: Bool) -> Bool {
-        guard volumeKeysControlSpeaker else { return false }
-        // 先回答系统，再去调：蓝牙音箱反应慢，不能让键盘等着。
-        Task { self.adjustSpeaker(key, isFine: isFine) }
-        return true
+    /// 音量键该归谁一变，就告诉答复按键的线程。
+    private func followVolumeKeysOwner() {
+        volumeKeys.takesOver = withObservationTracking { volumeKeysControlSpeaker } onChange: { [weak self] in
+            // 这时值还没变，等这一轮忙完再看。
+            Task { @MainActor in self?.followVolumeKeysOwner() }
+        }
     }
 
     private func adjustSpeaker(_ key: VolumeKeys.Key, isFine: Bool) {
