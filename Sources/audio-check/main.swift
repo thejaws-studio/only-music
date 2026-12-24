@@ -8,7 +8,7 @@ import Foundation
 //   audio-check devices                       列出设备
 //   audio-check default-output [UID]          查看或设置系统输出
 //   audio-check sample-rate <UID> <Hz>        改一台设备的采样率
-//   audio-check tone <Hz>                     一直放一个音，直到被结束
+//   audio-check tone <Hz>                     一直放一个音，直到被结束；收到 SIGUSR1 就暂停或继续
 //   audio-check listen <秒> <文件> <UID>...    同时听几台设备，写出每 50 毫秒里各个音有多响
 
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -53,8 +53,11 @@ func playTone(_ frequency: Double) throws -> Never {
     let player = try AVAudioPlayer(contentsOf: url)
     player.numberOfLoops = -1
     guard player.play() else { fail("放不出声音") }
-    print("playing \(Int(frequency)) Hz")
-    withExtendedLifetime(player) { RunLoop.main.run() }
+    signal(SIGUSR1, SIG_IGN)
+    let toggle = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
+    toggle.setEventHandler { if player.isPlaying { player.pause() } else { player.play() } }
+    toggle.resume()
+    withExtendedLifetime((player, toggle)) { RunLoop.main.run() }
     exit(0)
 }
 

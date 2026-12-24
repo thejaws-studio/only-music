@@ -27,6 +27,7 @@ BUNDLE = "app.onlymusic"
 SPEAKER, MAC = "BlackHole16ch_UID", "BlackHole2ch_UID"
 MUSIC, CHAT = "test.onlymusic.music", "test.onlymusic.chat"
 LOUD, QUIET = 0.05, 0.005
+REPEATS = int(os.environ.get("E2E_REPEATS", 6))
 
 results = []
 
@@ -160,6 +161,10 @@ def start_tone(bundle, frequency):
     run("open", "-n", "-g", WORK / f"{bundle}.app", "--args", "tone", frequency)
     if not wait_for(lambda: run("pgrep", "-f", f"{bundle}.app").stdout.strip(), 5):
         sys.exit(f"{bundle} 没有启动")
+
+
+def press_play_pause(bundle):
+    run("pkill", "-USR1", "-f", f"{bundle}.app")
 
 
 def stop_tone(bundle):
@@ -308,7 +313,7 @@ def scenario_manual_idle_crash():
     ok, text = separated(listen(1.5))
     check("切走后自动恢复分流", ok, text)
 
-    stop_tone(MUSIC)
+    press_play_pause(MUSIC)
     time.sleep(25)
     before = app.cycles()
     time.sleep(3)
@@ -318,14 +323,35 @@ def scenario_manual_idle_crash():
             if "OnlyMusic" in line or "只放音乐" in line or "app.onlymusic" in line]
     check("不妨碍 Mac 自动睡眠", not any("PreventUserIdleSystemSleep" in line for line in held), "；".join(held))
 
-    rec = Listening(4)
-    time.sleep(1)
+    rec = Listening(3)
+    time.sleep(0.5)
     music_at = time.time()
-    start_tone(MUSIC, 440)
+    press_play_pause(MUSIC)
     rec.finish()
-    ok, text = separated(rec, music_at + 1.5)
-    if not check("歇了之后再放音乐，照样分得开", ok, text):
+    ok, text = separated(rec, music_at + 1.2)
+    leak = rec.seconds_heard(MAC, 1, music_at)
+    if not check("暂停很久再播放，照样分得开", ok, f"{text}；Mac 里漏了约 {leak:.2f} 秒"):
         print(rec.timeline())
+        app.show_log()
+
+    # 新系统上出过偶发问题，所以多来几遍：一半是暂停再播放，一半是退出 App 重开。
+    bad = 0
+    for round_number in range(REPEATS):
+        if round_number % 2:
+            press_play_pause(MUSIC)
+            time.sleep(0.6)
+            press_play_pause(MUSIC)
+        else:
+            stop_tone(MUSIC)
+            time.sleep(0.6)
+            start_tone(MUSIC, 440)
+        time.sleep(1.2)
+        rec = listen(0.6)
+        ok, text = separated(rec)
+        if not ok:
+            bad += 1
+            print(f"    第 {round_number + 1} 次不对：{text}")
+    if not check(f"反复停放 {REPEATS} 次都分得开", bad == 0, f"{bad} 次不对"):
         app.show_log()
 
     app.end(signal.SIGKILL)
