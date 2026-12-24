@@ -202,6 +202,13 @@ def listen(seconds):
     return Listening(seconds).finish()
 
 
+def photograph(name):
+    """再打开一次 App 会弹出面板，拍下来看界面对不对。"""
+    run("open", APP)
+    time.sleep(1.5)
+    run("screencapture", "-x", OUT / f"{name}.png")
+
+
 # ---- 测试 ----
 
 def prepare():
@@ -247,6 +254,7 @@ def scenario_connect_and_quit():
     check("切换瞬间漏进音箱的其他声音很短", leak <= 0.6, f"约 {leak:.2f} 秒")
     ok, text = separated(rec, switch_at + 1.5)
     check("切回来后仍然分得开", ok, text)
+    photograph("面板-正在播放")
     usage = run("ps", "-o", "%cpu=", "-p", app.pid).stdout.strip()
     check("占用处理器不多", float(usage or 0) < 10, f"{usage}%")
 
@@ -306,6 +314,7 @@ def scenario_denied():
     check("提示需要权限", app.wait_status("needsPermission"), f"状态 {app.status()}")
     ok, text = together(listen(1.5), MAC)
     check("没有权限时一切照旧，音乐不会被静音", ok, text)
+    photograph("面板-缺权限")
     app.end()
 
 
