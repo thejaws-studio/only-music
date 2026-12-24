@@ -98,10 +98,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: OnlyMusic
+      # 标签可以是推上来的，也可以是在网页上点“发布”时建的，后一种已经有发布页了。
       - name: 发布，下载页写上安装步骤
         run: |
           awk '/^## /{on = ($2 == "安装")} on' README.md > notes.md
-          gh release create "$TAG" OnlyMusic.zip --title "只放音乐 ${TAG#v}" --notes-file notes.md
+          action=create
+          gh release view "$TAG" > /dev/null 2>&1 && action=edit
+          gh release "$action" "$TAG" --title "只放音乐 ${TAG#v}" --notes-file notes.md
+          gh release upload "$TAG" OnlyMusic.zip --clobber
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
