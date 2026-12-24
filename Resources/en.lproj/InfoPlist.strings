@@ -1,0 +1,3 @@
+"CFBundleName" = "OnlyMusic";
+"CFBundleDisplayName" = "OnlyMusic";
+"NSAudioCaptureUsageDescription" = "Sends the sound of the music apps you choose to your speaker. The sound stays on this Mac. It is never saved or uploaded.";

@@ -1,0 +1,135 @@
+import AppKit
+import SwiftUI
+
+/// 总开关。
+struct MainSwitch: View {
+    let model: AppModel
+
+    var body: some View {
+        Toggle("音箱只放音乐", isOn: Binding(get: { model.isOn }, set: { model.setOn($0) }))
+            .toggleStyle(.switch)
+            .labelsHidden()
+    }
+}
+
+struct SpeakerPicker: View {
+    let model: AppModel
+
+    var body: some View {
+        Picker("音箱", selection: Binding(get: { model.speakerUID }, set: { model.chooseSpeaker($0) })) {
+            if model.speakerUID == nil {
+                Text("请选择").tag(String?.none)
+            }
+            ForEach(model.speakers) { speaker in
+                Text(speaker.isConnected ? speaker.name : String(localized: "\(speaker.name)（未连接）"))
+                    .tag(String?.some(speaker.uid))
+            }
+        }
+        .labelsHidden()
+    }
+}
+
+/// 音箱自己的音量。有的音箱不让电脑调，那就不显示。
+struct SpeakerVolume: View {
+    let model: AppModel
+
+    var body: some View {
+        if let volume = model.speakerVolume {
+            HStack(spacing: 8) {
+                Image(systemName: "speaker.fill")
+                Slider(
+                    value: Binding(get: { Double(volume) }, set: { model.setSpeakerVolume(Float($0)) }),
+                    in: 0 ... 1
+                )
+                .accessibilityLabel("音箱音量")
+                Image(systemName: "speaker.wave.3.fill")
+            }
+            .imageScale(.small)
+            .foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct StatusSymbol: View {
+    let tone: StatusMessage.Tone
+
+    var body: some View {
+        Image(systemName: symbol)
+            .foregroundStyle(color)
+            .accessibilityHidden(true)
+    }
+
+    private var symbol: String {
+        switch tone {
+        case .working: "checkmark.circle.fill"
+        case .ready: "circle.dotted"
+        case .idle: "pause.circle"
+        case .problem: "exclamationmark.triangle.fill"
+        }
+    }
+
+    private var color: Color {
+        switch tone {
+        case .working: .green
+        case .ready, .idle: .secondary
+        case .problem: .orange
+        }
+    }
+}
+
+/// 现在怎么样，以及能做什么。
+struct StatusCard: View {
+    let message: StatusMessage
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            StatusSymbol(tone: message.tone)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(message.title).fontWeight(.medium)
+                if let detail = message.detail {
+                    Text(detail).font(.callout).foregroundStyle(.secondary)
+                }
+                if let title = message.button, let action = message.action {
+                    Button(title) { action() }.padding(.top, 2)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// 名单里装在这台 Mac 上的 App。没装的不显示。
+struct InstalledApp: Identifiable {
+    let app: MusicApp
+    let url: URL
+    let icon: NSImage
+    var id: String { app.bundleID }
+
+    @MainActor
+    init?(_ app: MusicApp) {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleID) else { return nil }
+        self.app = app
+        self.url = url
+        icon = NSWorkspace.shared.icon(forFile: url.path)
+    }
+
+    @MainActor
+    func open() {
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+}
+
+/// 系统设置里的几个页面。
+enum SystemSettings {
+    @MainActor
+    static func openBluetooth() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings")!)
+    }
+}
+
+enum Links {
+    static let releases = URL(string: "https://github.com/thejaws-studio/only-music/releases")!
+    static let source = URL(string: "https://github.com/thejaws-studio/only-music")!
+    static let issues = URL(string: "https://github.com/thejaws-studio/only-music/issues")!
+}

@@ -5,9 +5,11 @@
 	<key>CFBundleIdentifier</key>
 	<string>app.onlymusic</string>
 	<key>CFBundleName</key>
-	<string>只放音乐</string>
+	<string>OnlyMusic</string>
 	<key>CFBundleDisplayName</key>
-	<string>只放音乐</string>
+	<string>OnlyMusic</string>
+	<key>LSHasLocalizedDisplayName</key>
+	<true/>
 	<key>CFBundleExecutable</key>
 	<string>OnlyMusic</string>
 	<key>CFBundleIconFile</key>
@@ -17,20 +19,14 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.0</string>
+	<string>0.2.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>zh-Hans</string>
-	<key>CFBundleLocalizations</key>
-	<array>
-		<string>zh-Hans</string>
-	</array>
+	<string>en</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.4</string>
-	<key>LSUIElement</key>
-	<true/>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>用来把你勾选的音乐 App 的声音转送到音箱。声音只在这台 Mac 上实时转送，不会录下来，也不会上传。</string>
+	<string>Sends the sound of the music apps you choose to your speaker. The sound stays on this Mac. It is never saved or uploaded.</string>
 </dict>
 </plist>

@@ -1,0 +1,3 @@
+"CFBundleName" = "只放音乐";
+"CFBundleDisplayName" = "只放音乐";
+"NSAudioCaptureUsageDescription" = "用来把你勾选的音乐 App 的声音转送到音箱。声音只在这台 Mac 上实时转送，不会录下来，也不会上传。";

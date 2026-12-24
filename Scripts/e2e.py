@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = ROOT / "dist/只放音乐.app"
+APP = ROOT / "dist/OnlyMusic.app"
 CHECK = Path(os.environ.get("AUDIO_CHECK", ROOT / "dist/audio-check"))
 OUT = Path(os.environ.get("E2E_OUT", ROOT / "dist/e2e"))
 WORK = Path(tempfile.mkdtemp(prefix="onlymusic-e2e-"))

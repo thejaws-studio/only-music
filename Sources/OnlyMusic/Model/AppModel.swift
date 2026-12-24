@@ -13,6 +13,7 @@ final class AppModel {
     struct Speaker: Identifiable, Hashable {
         var uid: String
         var name: String
+        var isBluetooth: Bool
         var isConnected: Bool
         var id: String { uid }
     }
@@ -36,6 +37,23 @@ final class AppModel {
     private(set) var launchesAtLogin = false
     private(set) var loginProblem: String?
     private(set) var permission: CapturePermission = .unknown
+    /// 这个版本已经成功把音乐送到过音箱。
+    private(set) var hasHeardMusic = false
+
+    var isSpeakerConnected: Bool {
+        // 还没选时只认蓝牙的，免得把接着的显示器当成音箱。
+        speakers.contains { $0.isConnected && (speakerUID == nil ? $0.isBluetooth : $0.uid == speakerUID) }
+    }
+
+    var guide: GuideProgress {
+        GuideProgress(
+            isSpeakerConnected: isSpeakerConnected,
+            isSpeakerChosen: speakerUID != nil,
+            isOn: isOn,
+            permission: permission,
+            hasHeardMusic: hasHeardMusic
+        )
+    }
 
     // MARK: 内部
 
@@ -55,7 +73,8 @@ final class AppModel {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var activity: NSObjectProtocol?
     @ObservationIgnored private var hasStarted = false
-    @ObservationIgnored private var isPanelOpen = false
+    /// 主窗口和菜单栏面板有几个开着。
+    @ObservationIgnored private var visibleViews = 0
     @ObservationIgnored private var watchPermissionUntil: TimeInterval = 0
     @ObservationIgnored private var lastPermissionRefresh: TimeInterval = 0
     @ObservationIgnored private var isRefreshingPermission = false
@@ -71,7 +90,8 @@ final class AppModel {
         speakerUID = preferences.speakerUID
         speakerName = preferences.speakerName
         musicApps = preferences.musicApps
-        health = CaptureHealth(hasHeardAudio: Preferences.hasHeardAudio)
+        hasHeardMusic = Preferences.hasHeardAudio
+        health = CaptureHealth(hasHeardAudio: hasHeardMusic)
     }
 
     // MARK: - 启动和退出
@@ -163,8 +183,21 @@ final class AppModel {
     }
 
     func addMusicApp(_ app: AudibleApp) {
-        guard !musicApps.contains(where: { $0.bundleID == app.bundleID }) else { return }
-        musicApps.append(MusicApp(bundleID: app.bundleID, name: app.displayName, isOn: true))
+        addMusicApp(MusicApp(bundleID: app.bundleID, name: app.displayName, isOn: true))
+    }
+
+    /// 从“应用程序”文件夹里选的。
+    func addMusicApp(at url: URL) {
+        guard let bundleID = Bundle(url: url)?.bundleIdentifier, bundleID != AppInfo.bundleID else { return }
+        addMusicApp(MusicApp(bundleID: bundleID, name: FileManager.default.displayName(atPath: url.path), isOn: true))
+    }
+
+    private func addMusicApp(_ app: MusicApp) {
+        if let index = musicApps.firstIndex(where: { $0.bundleID == app.bundleID }) {
+            musicApps[index].isOn = true
+        } else {
+            musicApps.append(app)
+        }
         save()
         refreshCandidates()
         evaluate()
@@ -210,7 +243,7 @@ final class AppModel {
         loginProblem = nil
         // 没拖进“应用程序”就打开时，macOS 会让它从临时位置运行，下次开机那个位置就没了。
         if on, Bundle.main.bundlePath.contains("/AppTranslocation/") {
-            loginProblem = "先退出，把“\(AppInfo.name)”拖进“应用程序”，再重新打开它。"
+            loginProblem = String(localized: "先退出，把“\(AppInfo.name)”拖进“应用程序”，再重新打开它。")
             return
         }
         do {
@@ -220,23 +253,29 @@ final class AppModel {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            loginProblem = "没有设置成功：\(error.localizedDescription)"
+            loginProblem = String(localized: "没有设置成功：\(error.localizedDescription)")
             Log.write("开机启动设置失败：\(error)")
         }
         launchesAtLogin = SMAppService.mainApp.status == .enabled
     }
 
-    /// 界面打开时刷新一次只有界面才需要的内容。
-    func panelAppeared() {
-        isPanelOpen = true
+    /// 主窗口或菜单栏面板打开时，刷新只有界面才需要的内容。
+    func viewAppeared() {
+        visibleViews += 1
         launchesAtLogin = SMAppService.mainApp.status == .enabled
         refreshCandidates()
         if permission == .denied { watchPermission() }
         evaluate()
     }
 
-    func panelDisappeared() {
-        isPanelOpen = false
+    func viewDisappeared() {
+        visibleViews -= 1
+    }
+
+    /// 用户切回这个 App，可能刚从系统设置回来。
+    func becameActive() {
+        launchesAtLogin = SMAppService.mainApp.status == .enabled
+        if permission == .denied { refreshPermission() }
     }
 
     // MARK: - 系统事件
@@ -251,7 +290,7 @@ final class AppModel {
         deviceIDs = ids
 
         func names(_ uids: Set<String>, in devices: [AudioDeviceInfo]) -> String {
-            devices.filter { uids.contains($0.uid) }.map(\.name).joined(separator: "、")
+            devices.filter { uids.contains($0.uid) }.map(\.name).joined(separator: "、") // 不翻译
         }
         let added = Set(ids.keys).subtracting(old.keys)
         Log.write(added.isEmpty ? "有设备断开" : "连上设备：\(names(added, in: latest))")
@@ -273,7 +312,7 @@ final class AppModel {
         processChange = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(100))
             guard let self, !Task.isCancelled else { return }
-            if isPanelOpen { refreshCandidates() }
+            if visibleViews > 0 { refreshCandidates() }
             evaluate()
         }
     }
@@ -295,6 +334,7 @@ final class AppModel {
         if let delay = plan.recheckAfter { evaluate(after: delay) }
     }
 
+    /// 这里的名称只进记录，不翻译。
     private func applySystemSettings(_ plan: Plan, in snapshot: SystemAudio.Snapshot) {
         func change(_ what: String, to uid: String?, _ apply: (String) throws -> Void) {
             guard let uid else { return }
@@ -371,6 +411,7 @@ final class AppModel {
         return id
     }
 
+    /// 只进记录，不翻译。
     private func describe(_ action: ReconcileAction) -> String {
         func apps(_ spec: AggregateSpec) -> String {
             spec.taps.map { "\($0.appBundleID)×\($0.processObjectIDs.count)" }.joined(separator: "、")
@@ -390,7 +431,7 @@ final class AppModel {
         if activity == nil {
             activity = ProcessInfo.processInfo.beginActivity(
                 options: .userInitiatedAllowingIdleSystemSleep,
-                reason: "把音乐送到音箱"
+                reason: "把音乐送到音箱" // 不翻译
             )
         }
         guard timer == nil else { return }
@@ -472,7 +513,7 @@ final class AppModel {
             Log.write("通道没反应，重建")
             rebuildRoute()
         case .giveUp:
-            stopRouting(because: "声音通道没有反应")
+            stopRouting(because: String(localized: "声音通道没有反应"))
         }
 
         let peak = engine.liveAggregates.flatMap { aggregate in
@@ -488,12 +529,13 @@ final class AppModel {
             // 也可能是用户刚在系统设置里收回了权限。
             refreshPermission()
         case .neverHeard:
-            stopRouting(because: "接到的全是静音。请检查系统录音权限，或退出后重新打开")
+            stopRouting(because: String(localized: "接到的全是静音。请检查录音权限，或退出后重新打开"))
             refreshPermission()
         }
         if health.hasHeardAudio, !hadHeard {
             Log.write("第一次成功接到声音")
             Preferences.hasHeardAudio = true
+            hasHeardMusic = true
         }
     }
 
@@ -522,12 +564,13 @@ final class AppModel {
                 let (x, y) = (a.logicDevice.kind == .bluetooth, b.logicDevice.kind == .bluetooth)
                 return x != y ? x : a.name.localizedCompare(b.name) == .orderedAscending
             }
-            .map { Speaker(uid: $0.uid, name: $0.name, isConnected: true) }
+            .map { Speaker(uid: $0.uid, name: $0.name, isBluetooth: $0.logicDevice.kind == .bluetooth, isConnected: true) }
         if let speakerUID, !list.contains(where: { $0.uid == speakerUID }) {
             let connected = snapshot.devices.first { $0.uid == speakerUID && $0.canOutput }
             list.append(Speaker(
                 uid: speakerUID,
-                name: connected?.name ?? speakerName ?? "未知音箱",
+                name: connected?.name ?? speakerName ?? String(localized: "未知音箱"),
+                isBluetooth: true,
                 isConnected: connected != nil
             ))
         }
@@ -563,6 +606,7 @@ final class AppModel {
 
     // MARK: - 诊断信息
 
+    /// 给开发者看的，不翻译。
     func copyDiagnostics() {
         let snapshot = SystemAudio.snapshot(permission: permission)
         let devices = snapshot.devices.filter(\.canOutput).map { device in

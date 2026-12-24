@@ -16,6 +16,15 @@ struct MusicApp: Identifiable, Hashable {
     ]
 
     var isPreset: Bool { Self.presets.contains { $0.bundleID == bundleID } }
+
+    /// 界面上显示的名字。预设的按当前语言，其他的用添加时的名字。
+    var title: String {
+        switch bundleID {
+        case "com.netease.163music": String(localized: "网易云音乐")
+        case "com.tencent.QQMusicMac": String(localized: "QQ音乐")
+        default: name
+        }
+    }
 }
 
 /// 存在 UserDefaults 里的设置。
@@ -67,7 +76,8 @@ struct Preferences {
 }
 
 enum AppInfo {
-    static let name = "只放音乐"
+    /// 跟随语言：中文是“只放音乐”，英文是 OnlyMusic。
+    static let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "OnlyMusic"
     static let bundleID = Bundle.main.bundleIdentifier ?? "app.onlymusic"
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
 }

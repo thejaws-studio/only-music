@@ -14,11 +14,21 @@ struct OnlyMusicApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            PanelView(model: .shared)
+            MenuPanel(model: .shared)
         } label: {
             MenuBarIcon(model: .shared)
         }
         .menuBarExtraStyle(.window)
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("设置…") { MainWindow.shared.show(.settings) }
+                    .keyboardShortcut(",")
+            }
+            CommandGroup(replacing: .help) {
+                Button("快速上手") { MainWindow.shared.show(.guide) }
+                Button("遇到问题") { MainWindow.shared.show(.help) }
+            }
+        }
     }
 }
 
@@ -33,46 +43,59 @@ private struct MenuBarIcon: View {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var window: NSWindow?
     private var terminationSignal: DispatchSourceSignal?
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        // 两份同时运行会抢同一个 App 的声音，结果谁都放不出来。
-        let copies = NSRunningApplication.runningApplications(withBundleIdentifier: AppInfo.bundleID)
-        guard copies.count <= 1 else {
-            NSApp.terminate(nil)
-            return
-        }
-        quitCleanlyWhenTerminated()
-        AppModel.shared.start()
-        // 只有菜单栏图标的 App，第一次打开容易让人以为没反应。
-        if AppModel.shared.speakerUID == nil { showWindow() }
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        DockIcon.apply()
     }
 
-    /// 图标被刘海挡住时，再双击一次 App 也能打开面板。
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // 开机自动启动时不弹窗口，安静地待在后台。这个标记只有在这里才读得到。
+        let isLoginLaunch = wasLaunchedAtLogin
+        replaceOtherCopies()
+        quitCleanlyWhenTerminated()
+        AppModel.shared.start()
+        if !isLoginLaunch { MainWindow.shared.showAtLaunch() }
+    }
+
+    /// 点程序坞图标，或再双击一次 App。
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        showWindow()
+        MainWindow.shared.show()
         return false
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        AppModel.shared.becameActive()
+    }
+
+    /// 关掉窗口只是收起来，音乐照样走音箱。
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         AppModel.shared.shutDown()
     }
 
-    private func showWindow() {
-        let window = self.window ?? makeWindow()
-        self.window = window
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+    private var wasLaunchedAtLogin: Bool {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        return event?.eventID == kAEOpenApplication
+            && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     }
 
-    private func makeWindow() -> NSWindow {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: PanelView(model: .shared)))
-        window.title = AppInfo.name
-        window.styleMask = [.titled, .closable]
-        window.isReleasedWhenClosed = false
-        window.center()
-        return window
+    /// 两份同时运行会抢同一个 App 的声音，结果谁都放不出来。所以后打开的接手，
+    /// 更新版本时也就不用先手动退出旧的。
+    private func replaceOtherCopies() {
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: AppInfo.bundleID)
+            .filter { $0.processIdentifier != getpid() }
+        guard !others.isEmpty else { return }
+        Log.write("请正在运行的另一份退出")
+        others.forEach { $0.terminate() }
+        let deadline = Date(timeIntervalSinceNow: 5)
+        while others.contains(where: { !$0.isTerminated }), Date() < deadline {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+        }
+        others.filter { !$0.isTerminated }.forEach { $0.forceTerminate() }
     }
 
     /// 被 `kill` 或系统结束时也走正常退出流程，把系统设置还原。

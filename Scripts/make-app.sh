@@ -1,5 +1,5 @@
 #!/bin/bash
-# 编译并打包成 dist/只放音乐.app。
+# 编译并打包成 dist/OnlyMusic.app。
 #
 #   Scripts/make-app.sh             只编译本机芯片，快
 #   UNIVERSAL=1 Scripts/make-app.sh Apple 芯片和 Intel 都能用，需要完整的 Xcode
@@ -11,12 +11,15 @@ args=(-c release --product OnlyMusic)
 swift build "${args[@]}"
 binary="$(swift build "${args[@]}" --show-bin-path)/OnlyMusic"
 
-app=dist/只放音乐.app
+app=dist/OnlyMusic.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/OnlyMusic"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp Resources/AppIcon.icns "$app/Contents/Resources/"
+# 各语言的文字。App 在访达里显示的名字也跟着语言变：中文是“只放音乐”。
+Scripts/translations.py build "$app/Contents/Resources"
+plutil -convert binary1 "$app"/Contents/Resources/*.lproj/*.strings
 mkdir "$app/Contents/Resources/Licenses"
 cp LICENSE "$app/Contents/Resources/Licenses/OnlyMusic.txt"
 cp Sources/AudioSplitEngine/LICENSE "$app/Contents/Resources/Licenses/AudioSplit.txt"
