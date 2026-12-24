@@ -47,6 +47,10 @@ You can add a browser too, but then all of the browser's sound goes to the speak
 
 Open at login, the Dock icon and the app language are in Settings.
 
+Everything you use day to day is under the speaker icon in the menu bar: the main switch, the speaker and its volume, which apps play on it, and what the volume keys control.
+
+<img src="docs/panel-en.png" width="320" alt="Menu bar panel: main switch, speaker volume, app list and volume keys">
+
 ### Change the speaker with the volume keys
 
 On the Home page or in the menu bar panel, choose what the volume keys control:
