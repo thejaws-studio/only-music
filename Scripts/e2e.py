@@ -386,8 +386,9 @@ def scenario_manual_idle_crash():
         print(rec.timeline())
         app.show_log()
 
-    # 新系统上出过偶发问题，所以多来几遍：一半是暂停再播放，一半是退出 App 重开。
-    bad = 0
+    # 多来几遍：一半是暂停再播放，一半是退出 App 重开。macOS 26 上重开时，系统偶尔会给一个
+    # 没有声音的通道，App 要能很快发现并重建。
+    bad, recovered = 0, []
     for round_number in range(REPEATS):
         if round_number % 2:
             press_play_pause(MUSIC)
@@ -397,13 +398,21 @@ def scenario_manual_idle_crash():
             stop_tone(MUSIC)
             time.sleep(0.6)
             start_tone(MUSIC, 440)
+        played = time.time()
         time.sleep(1.2)
-        rec = listen(0.6)
-        ok, text = separated(rec)
-        if not ok:
+        ok, text = separated(listen(0.6))
+        if ok:
+            continue
+        print(f"    第 {round_number + 1} 次一开始不对：{text}")
+        while not ok and time.time() - played < 6:
+            ok, text = separated(listen(0.6))
+        if ok:
+            recovered.append(time.time() - played)
+        else:
             bad += 1
-            print(f"    第 {round_number + 1} 次不对：{text}")
-    if not check(f"反复停放 {REPEATS} 次都分得开", bad == 0, f"{bad} 次不对"):
+            print(f"    六秒后还是不对：{text}")
+    slowest = f"，其中 {len(recovered)} 次重建后才好，最慢 {max(recovered):.1f} 秒" if recovered else ""
+    if not check(f"反复停放 {REPEATS} 次都分得开", bad == 0, f"{bad} 次不对{slowest}") or recovered:
         app.show_log()
 
     stop_tone(MUSIC)
