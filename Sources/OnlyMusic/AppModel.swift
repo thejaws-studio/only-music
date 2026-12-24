@@ -514,7 +514,12 @@ final class AppModel {
     private func refreshCandidates() {
         let known = Set(musicApps.map(\.bundleID)).union([AppInfo.bundleID])
         let apps = (try? AudioProcessController.audibleApps(excludingBundleIDs: known)) ?? []
-        candidates = apps.filter(\.isRoutable)
+        // 控制中心之类的系统后台程序也连着音频服务，没在出声就不用列出来。
+        candidates = apps.filter { app in
+            app.isRoutable && (app.isProducingOutput || NSRunningApplication
+                .runningApplications(withBundleIdentifier: app.bundleID)
+                .contains { $0.activationPolicy == .regular })
+        }
     }
 
     private func save() {
