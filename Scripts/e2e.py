@@ -415,6 +415,22 @@ def scenario_denied():
     ok, text = together(listen(1.5), MAC)
     check("没有权限时一切照旧，音乐不会被静音", ok, text)
     photograph("面板-缺权限")
+
+    # 正在运行的进程会一直记着“不允许”，得确认 App 自己能发现变化。
+    set_permission(APP, BUNDLE, allowed=True)
+    started = time.time()
+    if not check("在系统设置里补上权限后，自动开始", app.wait_status("active", 10), f"{time.time() - started:.1f} 秒"):
+        app.show_log()
+    time.sleep(1.5)
+    ok, text = separated(listen(1))
+    if not check("补上权限后分得开", ok, text):
+        app.show_log()
+
+    set_permission(APP, BUNDLE, allowed=False)
+    time.sleep(14)
+    music, _, text = describe(listen(1))
+    if not check("用着用着权限被收回，音乐不会没声音", max(music) > LOUD, f"{text}，状态 {app.status()}"):
+        app.show_log()
     app.end()
 
 

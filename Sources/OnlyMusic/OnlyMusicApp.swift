@@ -2,6 +2,13 @@ import AppKit
 import SwiftUI
 
 @main
+enum Main {
+    @MainActor static func main() {
+        CaptureAccess.answerAndExitIfAsked()
+        OnlyMusicApp.main()
+    }
+}
+
 struct OnlyMusicApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 

@@ -56,6 +56,9 @@ final class AppModel {
     @ObservationIgnored private var activity: NSObjectProtocol?
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var isPanelOpen = false
+    @ObservationIgnored private var watchPermissionUntil: TimeInterval = 0
+    @ObservationIgnored private var lastPermissionRefresh: TimeInterval = 0
+    @ObservationIgnored private var isRefreshingPermission = false
 
     private static let maxRouteFailures = 5
 
@@ -197,6 +200,7 @@ final class AppModel {
     func grantPermission() {
         if permission == .denied {
             NSWorkspace.shared.open(CaptureAccess.settingsURL)
+            watchPermission()
         } else {
             requestPermission()
         }
@@ -227,6 +231,7 @@ final class AppModel {
         isPanelOpen = true
         launchesAtLogin = SMAppService.mainApp.status == .enabled
         refreshCandidates()
+        if permission == .denied { watchPermission() }
         evaluate()
     }
 
@@ -425,12 +430,30 @@ final class AppModel {
         guard latest != permission else { return }
         Log.write("系统录音权限：\(permission) → \(latest)")
         permission = latest
+        if latest == .denied { watchPermission() }
+        startOver()
         policy.userAskedToStart(at: now)
         evaluate()
     }
 
+    /// 没有权限时，用户多半马上会去系统设置里打开，接下来几分钟勤查一点。
+    private func watchPermission() {
+        watchPermissionUntil = now + 300
+    }
+
+    private func refreshPermission() {
+        guard !isRefreshingPermission, now - lastPermissionRefresh > 1.5 else { return }
+        isRefreshingPermission = true
+        lastPermissionRefresh = now
+        CaptureAccess.refresh { [weak self] in
+            self?.isRefreshingPermission = false
+            self?.checkPermission()
+        }
+    }
+
     private func tick() {
         checkPermission()
+        if permission == .denied, now < watchPermissionUntil { refreshPermission() }
         refreshVolume()
 
         let nowPlaying = engine.playingAppBundleIDs
@@ -462,8 +485,11 @@ final class AppModel {
         case .rebuild:
             Log.write("接到的一直是静音，重建通道")
             rebuildRoute()
+            // 也可能是用户刚在系统设置里收回了权限。
+            refreshPermission()
         case .neverHeard:
             stopRouting(because: "接到的全是静音。请检查系统录音权限，或退出后重新打开")
+            refreshPermission()
         }
         if health.hasHeardAudio, !hadHeard {
             Log.write("第一次成功接到声音")

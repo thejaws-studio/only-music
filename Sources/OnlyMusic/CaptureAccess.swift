@@ -25,7 +25,12 @@ enum CaptureAccess {
         return unsafeBitCast(symbol, to: type)
     }
 
-    static func current() -> CapturePermission {
+    /// 另起进程问到的答案，比本进程记住的新。
+    @MainActor private static var latest: CapturePermission?
+
+    @MainActor static func current() -> CapturePermission { latest ?? remembered() }
+
+    private static func remembered() -> CapturePermission {
         guard let preflight = preflightFunction else { return .unknown }
         switch preflight(service, nil) {
         case 0: return .granted
@@ -33,6 +38,37 @@ enum CaptureAccess {
         default: return .notAsked
         }
     }
+
+    // MARK: - 问到最新的答案
+
+    private static let askOnlyArgument = "--ask-permission"
+    private static let grantedStatus: Int32 = 10
+    private static let deniedStatus: Int32 = 11
+
+    /// 系统会让每个进程一直记着第一次问到的答案：用户后来在系统设置里打开或关掉，
+    /// 已经在运行的进程怎么问都是旧的。所以另起一个自己，问一句就退出。
+    @MainActor static func refresh(_ completion: @escaping @MainActor () -> Void) {
+        let process = Process()
+        process.executableURL = Bundle.main.executableURL
+        process.arguments = [askOnlyArgument]
+        process.terminationHandler = { process in
+            let status = process.terminationStatus
+            Task { @MainActor in
+                if status == grantedStatus { latest = .granted }
+                if status == deniedStatus { latest = .denied }
+                completion()
+            }
+        }
+        do { try process.run() } catch { completion() }
+    }
+
+    /// 被 `refresh` 启动的那一份：用退出码回答，不显示任何界面。
+    static func answerAndExitIfAsked() {
+        guard CommandLine.arguments.contains(askOnlyArgument) else { return }
+        exit(remembered() == .granted ? grantedStatus : deniedStatus)
+    }
+
+    // MARK: - 申请
 
     /// 弹出系统的授权窗口。用户选完后在主线程回调。
     static func request(_ completion: @escaping @MainActor () -> Void) {
