@@ -88,18 +88,19 @@ struct SpeakerVolume: View {
 /// 键盘音量键归谁管。
 struct VolumeKeysPicker: View {
     let model: AppModel
+    /// 面板窄，标题和选项各占一行，不然有的语言放不下。
+    /// 不要用 ViewThatFits 自动判断：在 macOS 26 的菜单栏面板里会偶尔崩溃。
+    var isNarrow = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            // 一行放不下就分两行。有的语言字长，面板又窄。
-            ViewThatFits(in: .horizontal) {
+        VStack(alignment: .leading, spacing: isNarrow ? 6 : 4) {
+            if isNarrow {
+                title
+                choices
+            } else {
                 HStack {
                     title
                     Spacer()
-                    choices
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    title
                     choices
                 }
             }

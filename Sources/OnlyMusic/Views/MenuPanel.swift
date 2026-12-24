@@ -25,7 +25,7 @@ struct MenuPanel: View {
             }
             Divider()
             VStack(alignment: .leading, spacing: 8) {
-                VolumeKeysPicker(model: model)
+                VolumeKeysPicker(model: model, isNarrow: true)
                 if model.needsAccessibility { AccessibilityNote(model: model) }
             }
             Divider()
