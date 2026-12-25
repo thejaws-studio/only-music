@@ -1,0 +1,14 @@
+name: 开发测试
+on: { push: { branches: [claude/runner-probe] } }
+permissions: { contents: read }
+concurrency: { group: dev, cancel-in-progress: true }
+jobs:
+  look:
+    name: ${{ matrix.r }}
+    strategy: { fail-fast: false, matrix: { r: [macos-15-intel, macos-latest, xcode-27] } }
+    runs-on: ${{ matrix.r }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: 演练
+        run: bash probe/run.sh

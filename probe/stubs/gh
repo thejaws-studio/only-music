@@ -1,0 +1,7 @@
+#!/bin/bash
+case "$1 $2" in
+  "auth status") exit 0 ;;
+  "secret list") for f in "$STATE"/secrets/*; do [ -f "$f" ] && printf '%s\t2026-12-25T00:00:00Z\n' "$(basename "$f")"; done; exit 0 ;;
+  "secret set") cat > "$STATE/secrets/$3" ;;
+  *) echo "没料到的 gh $*" >> "$STATE/unexpected"; exit 1 ;;
+esac

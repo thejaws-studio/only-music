@@ -1,0 +1,8 @@
+#!/bin/bash
+# 假扮苹果的服务器：只认对的 Issuer ID 和对的签名
+case "$*" in
+  *DeveloperIDG2CA.cer*) cat "$STATE/g2.cer" ;;
+  *notary/v2/submissions*) out=""; token=""; while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift ;; -H) token=${2#Authorization: Bearer }; shift ;; esac; shift; done
+    echo '{"演练":"苹果的说明"}' > "$out"; [ -f "$STATE/force" ] && { cat "$STATE/force" | tr -d '\n'; exit 0; }; "$PY" "$HERE/apple.py" check "$token" ;;
+  *) echo "没料到的 curl $*" >> "$STATE/unexpected"; exit 1 ;;
+esac

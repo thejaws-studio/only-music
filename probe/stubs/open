@@ -1,0 +1,16 @@
+#!/bin/bash
+# 假扮用户：网页一打开，就“点几下、下载、拷贝”，中间故意出几次错
+echo "$1" >> "$STATE/opened"
+[ -f "$STATE/ignore-open" ] && exit 0
+( case "$1" in
+  *certificates/add)
+    sleep 3; cp "$STATE/other.cer" ~/Downloads/other.cer
+    sleep 3; "$PY" "$HERE/apple.py" issue g2 "Apple Development: Someone (ABCDE12345)" ~/Downloads/development.cer
+    sleep 4; "$PY" "$HERE/apple.py" issue old "Developer ID Application: 测试 Person, LLC (ABCDE12345)" ~/Downloads/developerID_application.cer
+    sleep 4; "$PY" "$HERE/apple.py" issue g2 "Developer ID Application: 测试 Person, LLC (ABCDE12345)" "$HOME/Downloads/developerID_application (1).cer" ;;
+  *integrations/api)
+    sleep 3; "$PY" "$HERE/apple.py" key ~/Downloads/AuthKey_NEWKEY5678.p8
+    sleep 3; printf '不相干的文字' | pbcopy
+    sleep 3; printf '11111111-2222-3333-4444-555555555555' | pbcopy
+    sleep 45; printf '69a6de70-03db-47e3-e053-5b8c7c11a4d1\n' | pbcopy ;;
+esac ) > "$STATE/user.log" 2>&1 &
