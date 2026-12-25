@@ -20,6 +20,8 @@ jobs:
     name: 编译
     runs-on: macos-26
     timeout-minutes: 20
+    outputs:
+      signed: ${{ steps.certificate.outputs.signed }}
     steps:
       - uses: actions/checkout@v7
       - run: swift --version
@@ -27,10 +29,17 @@ jobs:
         run: Scripts/translations.py check
       - name: 单元测试
         run: swift test
+      - name: 装上签名证书
+        id: certificate
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+        run: Scripts/import-certificate.sh
       - name: 打包 App（Apple 芯片和 Intel 通用）
         run: |
           UNIVERSAL=1 Scripts/make-app.sh
-          ditto -c -k --keepParent dist/OnlyMusic.app dist/OnlyMusic.zip
+          codesign --display --verbose=2 dist/OnlyMusic.app
+          ditto -c -k --keepParent dist/OnlyMusic.app dist/OnlyMusic-unnotarized.zip
       - name: 编译测试工具
         run: |
           args=(-c release --product audio-check --arch arm64 --arch x86_64)
@@ -40,9 +49,10 @@ jobs:
       # archive: false 让它按原样保存，网页上下载后只要解压一次。
       - uses: actions/upload-artifact@v7
         with:
-          path: dist/OnlyMusic.zip
+          path: dist/OnlyMusic-unnotarized.zip
           archive: false
           if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v7
         with:
           path: dist/audio-check.tar
@@ -67,7 +77,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: OnlyMusic.zip
+          name: OnlyMusic-unnotarized.zip
           path: download
           skip-decompress: true
       - uses: actions/download-artifact@v8
@@ -78,7 +88,7 @@ jobs:
       - name: 解包
         run: |
           mkdir -p dist
-          ditto -x -k download/OnlyMusic.zip dist
+          ditto -x -k download/OnlyMusic-unnotarized.zip dist
           tar -C dist -xf download/audio-check.tar
       - name: 安装虚拟声卡
         run: |
@@ -97,3 +107,29 @@ jobs:
           name: 测试记录-${{ matrix.runner }}
           path: dist/e2e
           retention-days: 14
+
+  # 测试都通过后，把同一份 App 交给苹果的机器检查，再把结果钉在上面。这一份才是给人下载的。
+  notarize:
+    name: 公证
+    needs: [build, sound]
+    if: needs.build.outputs.signed == 'true' && github.event_name != 'pull_request'
+    runs-on: macos-15-intel
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: OnlyMusic-unnotarized.zip
+          path: download
+          skip-decompress: true
+      - name: 交给苹果检查
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: Scripts/notarize.sh download/OnlyMusic-unnotarized.zip dist/OnlyMusic.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/OnlyMusic.zip
+          archive: false
+          if-no-files-found: error

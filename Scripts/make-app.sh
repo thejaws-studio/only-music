@@ -24,7 +24,11 @@ mkdir "$app/Contents/Resources/Licenses"
 cp LICENSE "$app/Contents/Resources/Licenses/OnlyMusic.txt"
 cp Sources/AudioSplitEngine/LICENSE "$app/Contents/Resources/Licenses/AudioSplit.txt"
 
-# 没有开发者证书时用临时签名（-）。自己用没问题，别人第一次打开要多点一步。
-codesign --force --sign "${CODESIGN_IDENTITY:--}" --entitlements Resources/OnlyMusic.entitlements "$app"
+# 没有开发者证书时用临时签名（-），只适合自己试。
+# 公证要求打开强化运行时（runtime）并带上苹果的时间戳。临时签名也打开前者，好让测试时的限制和正式版一样。
+identity="${CODESIGN_IDENTITY:--}"
+args=(--force --options runtime --entitlements Resources/OnlyMusic.entitlements --sign "$identity")
+[ "$identity" = - ] || args+=(--timestamp)
+codesign "${args[@]}" "$app"
 codesign --verify --strict "$app"
 echo "打包完成：${app}（$(lipo -archs "$app/Contents/MacOS/OnlyMusic")）"
