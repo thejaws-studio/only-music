@@ -152,7 +152,7 @@
 "菜单栏里的紫色圆点是什么" = "What is the purple dot in the menu bar?";
 "macOS 用它提示“有 App 正在接收系统声音”。放音乐时看到它，说明正在工作。声音不会保存，也不会上传。" = "macOS shows it when an app is receiving system audio. Seeing it while music plays means everything is working. The sound is never saved or uploaded.";
 "更新后又问我要不要允许" = "It asks for permission again after an update";
-"macOS 会把新版本当成新的 App，所以每次更新要重新允许一次。" = "macOS treats each new version as a new app, so it asks once after every update.";
+"从 0.3.0 或更早的版本更新时，macOS 会再问一次，点“允许”就好。以后的更新不会再问。" = "When you update from 0.3.0 or earlier, macOS asks once more. Click Allow. Later updates won’t ask again.";
 "怎么卸载" = "How do I uninstall it?";
 "先退出，再把它从“应用程序”拖进废纸篓。它没有装驱动，也不会留下后台程序。" = "Quit it, then drag it from Applications to the Trash. It installs no drivers and leaves nothing running.";
 "还是不行？" = "Still stuck?";

@@ -19,8 +19,7 @@ Requires macOS 14.4 or later, on Apple silicon or Intel.
 ## Install
 
 1. Download [OnlyMusic.zip](https://github.com/thejaws-studio/only-music/releases/latest/download/OnlyMusic.zip), unzip it, and drag OnlyMusic into Applications.
-2. Open it. The app isn't notarized by Apple, so macOS blocks it the first time. Click Done.
-   Then open System Settings → Privacy & Security, scroll down to Security, click Open Anyway, and confirm.
+2. Open it. It came from the internet, so macOS asks once whether you want to open it. Click Open.
 3. Follow the four steps in Get Started: connect the speaker, choose it, click Allow, and play a song.
 
 While music plays, macOS shows a purple dot in the menu bar. It means an app is receiving system audio, so OnlyMusic is working.
@@ -28,9 +27,9 @@ While music plays, macOS shows a purple dot in the menu bar. It means an app is 
 ## Update
 
 1. Quit the old version: click the speaker icon in the menu bar, then Quit. Finder can't replace the app while it's open.
-2. Download the new version, drag it into Applications to replace the old one, and open it. Your settings are kept.
-3. macOS treats each new version as a new app, so you need to click Open Anyway and Allow once more.
-   If the volume keys change your speaker, also click Allow on the Home page to give that permission again.
+2. Download the new version, drag it into Applications to replace the old one, and open it. Your settings and permissions are kept.
+
+When you update from 0.3.0 or earlier, macOS asks for permission once more, because those versions didn't have a signature from Apple yet. After that it doesn't ask again.
 
 ## What to expect
 

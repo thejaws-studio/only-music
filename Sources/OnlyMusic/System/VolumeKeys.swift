@@ -38,7 +38,7 @@ final class VolumeKeys: @unchecked Sendable {
 
     /// 请用户在系统设置里打开“辅助功能”权限。
     ///
-    /// 没有正式签名的 App 更新后，系统设置里旧的开关还亮着，其实已经不算数，
+    /// 从没有正式签名的旧版（0.3.0 以前）更新后，系统设置里旧的开关还亮着，其实已经不算数，
     /// 用户怎么点都没反应。所以先清掉旧的记录，再重新申请。
     static func askForPermission() {
         let reset = Process()
