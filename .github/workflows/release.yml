@@ -28,10 +28,7 @@ jobs:
           gh run list --workflow build.yml --branch main --status success --limit 30 \
             --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"' |
           while read -r run commit; do
-            notarized=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" \
-              --jq '.artifacts[] | select(.name == "OnlyMusic.zip" and (.expired | not)) | .id')
-            if [ -n "$notarized" ] &&
-              git diff --quiet "$commit" HEAD -- Package.swift Sources Resources Scripts/make-app.sh; then
+            if git diff --quiet "$commit" HEAD -- Package.swift Sources Resources Scripts/make-app.sh; then
               echo "用运行 $run（$commit）的安装包"
               echo "run=$run" >> "$GITHUB_OUTPUT"
               break
@@ -39,7 +36,7 @@ jobs:
           done
       - if: steps.tested.outputs.run == ''
         run: |
-          echo "::error::这个版本还没有通过测试并公证的安装包。等“编译和测试”变绿后，再重新运行这里。"
+          echo "::error::这个版本还没有通过测试。等“编译和测试”变绿后，再重新运行这里。"
           exit 1
       - uses: actions/download-artifact@v8
         with:
@@ -47,6 +44,13 @@ jobs:
           run-id: ${{ steps.tested.outputs.run }}
           github-token: ${{ github.token }}
           skip-decompress: true
+      - name: 确认公证过
+        run: |
+          # 公证的结果就钉在这个文件里。没有它，别人下载后打不开。
+          unzip -l OnlyMusic.zip | grep -q ' OnlyMusic.app/Contents/CodeResources$' || {
+            echo "::error::这个安装包没有公证过。检查加密设置里的证书和密钥，再跑一次“编译和测试”。"
+            exit 1
+          }
       - name: 上传，并在下载页写上安装步骤
         run: |
           awk '/^## /{on = ($2 == "安装" || $2 == "更新")} on' README.md > notes.md
