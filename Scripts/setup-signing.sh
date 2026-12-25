@@ -39,9 +39,11 @@ pause() {
 
 [ "$(uname)" = Darwin ] || stop "要在 Mac 上运行。"
 command -v gh > /dev/null || stop "这台 Mac 上没有 gh（GitHub 的命令行工具）。先运行：brew install gh && gh auth login"
-gh auth status > /dev/null 2>&1 || stop "gh 还没有登录 GitHub。先运行：gh auth login"
-saved=$(gh secret list -R "$repo" 2> /dev/null | awk '{ print $1 }') ||
-  stop "gh 登录的账号管不了 ${repo}。运行 gh auth login，换成有权限的账号。"
+if ! saved=$(gh secret list -R "$repo" 2>&1); then
+  printf '%s\n' "$saved" >&2
+  stop "gh 还没登录，或者登录的账号管不了 ${repo}。先运行 gh auth login，登录有权限的账号，再来一次。"
+fi
+saved=$(awk '{ print $1 }' <<< "$saved")
 ls "$downloads" > /dev/null 2>&1 ||
   stop "看不到“下载”文件夹。到“系统设置 → 隐私与安全性 → 文件与文件夹”里，允许“终端”访问它，再运行一次。"
 mkdir -p "$folder"
@@ -194,19 +196,24 @@ E
   refused=""
   while true; do
     until find_issuer; do pause "点页面上方 Issuer ID 旁边的“拷贝”。"; done
-    # 刚生成的密钥，苹果那边可能要过一会儿才认。
+    # 刚生成的密钥，苹果那边可能要过一会儿才认，所以多问几次。
     for try in 1 2 3 4 5 6; do
       answer=$(ask_notary)
-      [ "$answer" = 401 ] || break
+      case "$answer" in 200 | 403) break ;; esac
       [ "$try" = 6 ] || sleep 5
     done
-    [ "$answer" != 200 ] || break
-    if [ "$answer" != 401 ]; then
-      cat "$folder/answer.json" 2> /dev/null || true
-      stop "苹果没有答应（${answer}）。把上面这几行发给 Claude。"
-    fi
-    refused=$issuer
-    printf '\n苹果不认这个组合。看看拷贝的是不是 Issuer ID，再点一次“拷贝”。\n'
+    case "$answer" in
+      200) break ;;
+      401)
+        refused=$issuer
+        printf '\n苹果不认这个组合。看看拷贝的是不是 Issuer ID，再点一次“拷贝”。\n'
+        ;;
+      403)
+        cat "$folder/answer.json"
+        stop "苹果说这把密钥权限不够，或者有协议要先同意。把上面几行发给 Claude。"
+        ;;
+      *) stop "苹果的服务器暂时没有回应（${answer}）。过几分钟再运行一次，会接着做。" ;;
+    esac
   done
   store NOTARY_KEY < "$p8"
   printf '%s' "$key_id" | store NOTARY_KEY_ID

@@ -24,8 +24,13 @@ login=(--key "$work/key.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
 xcrun notarytool submit "$signed" "${login[@]}" --wait --timeout 2h --output-format json > "$work/result.json" || true
 cat "$work/result.json"
 echo
-id=$(plutil -extract id raw -o - "$work/result.json" 2> /dev/null || true)
-status=$(plutil -extract status raw -o - "$work/result.json" 2> /dev/null || true)
+# 没连上苹果时结果是空的，plutil 会把报错当内容打印出来，所以只在它成功时才用。
+field() {
+  local value
+  if value=$(plutil -extract "$1" raw -o - "$work/result.json" 2> /dev/null); then printf '%s' "$value"; fi
+}
+id=$(field id)
+status=$(field status)
 if [ "$status" != Accepted ]; then
   echo "::error::公证没有通过：${status:-没有连上苹果，或密钥不对}"
   [ -z "$id" ] || xcrun notarytool log "$id" "${login[@]}"
