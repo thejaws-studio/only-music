@@ -25,9 +25,11 @@ struct SettingsPage: View {
                     HStack {
                         Text("重新打开后生效。").foregroundStyle(.secondary)
                         Spacer()
+                        #if !APP_STORE
                         if !AppInfo.isInTemporaryPlace {
                             Button("现在重新打开") { relaunch(at: .settings) }
                         }
+                        #endif
                     }
                 }
             }
@@ -47,7 +49,9 @@ struct SettingsPage: View {
                 LabeledContent("版本", value: AppInfo.version)
                 LabeledContent("官网") {
                     HStack(spacing: 14) {
+                        #if !APP_STORE // 商店版由商店更新
                         Link("看有没有新版本", destination: Links.home)
+                        #endif
                         Link("隐私政策", destination: Links.privacy)
                     }
                 }

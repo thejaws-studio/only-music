@@ -36,6 +36,7 @@ enum Language: String, CaseIterable, Identifiable {
     }
 }
 
+#if !APP_STORE // 沙盒里不能另起程序来重新打开自己
 /// 退出再打开，回到指定的页面。
 @MainActor
 func relaunch(at page: Page) {
@@ -53,3 +54,4 @@ func relaunch(at page: Page) {
         Log.write("重新打开失败：\(error)")
     }
 }
+#endif

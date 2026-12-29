@@ -47,6 +47,7 @@ final class AppModel {
         speakers.contains { $0.isConnected && (speakerUID == nil ? $0.isBluetooth : $0.uid == speakerUID) }
     }
 
+    #if !APP_STORE
     private(set) var volumeKeysMode = VolumeKeysMode.mac
     /// 已经在接管音量键。
     private(set) var isListeningToKeys = false
@@ -61,6 +62,7 @@ final class AppModel {
             isPlaying: !playing.isEmpty
         )
     }
+    #endif
 
     /// 有的音箱只能按它自己身上的按钮调音量。
     var isSpeakerVolumeFixed: Bool { status == .active && speakerVolume == nil }
@@ -80,11 +82,13 @@ final class AppModel {
     @ObservationIgnored private var policy = SpeakerPolicy()
     @ObservationIgnored private var supervisor = Supervisor()
     @ObservationIgnored private var health = CaptureHealth()
-    @ObservationIgnored private var stepper = VolumeStepper()
     @ObservationIgnored private var volumeBeforeMute: Float?
+    #if !APP_STORE
+    @ObservationIgnored private var stepper = VolumeStepper()
     @ObservationIgnored private lazy var volumeKeys = VolumeKeys { [weak self] key, isFine in
         self?.adjustSpeaker(key, isFine: isFine)
     }
+    #endif
     @ObservationIgnored private let engine = RouteEngine()
     @ObservationIgnored private let deviceStore = DeviceStore()
     @ObservationIgnored private let processController = AudioProcessController()
@@ -115,8 +119,10 @@ final class AppModel {
         speakerUID = preferences.speakerUID
         speakerName = preferences.speakerName
         musicApps = preferences.musicApps
+        #if !APP_STORE
         volumeKeysMode = preferences.volumeKeys
         followVolumeKeysOwner()
+        #endif
         hasHeardMusic = Preferences.hasHeardAudio
         health = CaptureHealth(hasHeardAudio: hasHeardMusic)
     }
@@ -157,6 +163,10 @@ final class AppModel {
         policy.userAskedToStart(at: now)
         if isOn { startWorking() }
         evaluate()
+        #if APP_STORE
+        // 刚才用的是上次记下的结果，马上核实一遍。
+        refreshPermission()
+        #endif
     }
 
     /// 退出前把系统设置还原。
@@ -266,6 +276,7 @@ final class AppModel {
 
     // MARK: 键盘音量键
 
+    #if !APP_STORE
     func setVolumeKeysMode(_ mode: VolumeKeysMode) {
         guard mode != volumeKeysMode else { return }
         Log.write("音量键：\(mode.rawValue)")
@@ -312,6 +323,9 @@ final class AppModel {
             isMuted: isSpeakerMuted
         )
     }
+    #else
+    private func updateVolumeKeys() {}
+    #endif
 
     /// 重新接管：点了“恢复”“再试一次”，或刚打开开关。
     func retry() {
@@ -711,13 +725,16 @@ final class AppModel {
     }
 
     private func save() {
-        Preferences(
+        var preferences = Preferences(
             isOn: isOn,
             speakerUID: speakerUID,
             speakerName: speakerName,
-            musicApps: musicApps,
-            volumeKeys: volumeKeysMode
-        ).save()
+            musicApps: musicApps
+        )
+        #if !APP_STORE
+        preferences.volumeKeys = volumeKeysMode
+        #endif
+        preferences.save()
     }
 
     // MARK: - 诊断信息
@@ -740,11 +757,16 @@ final class AppModel {
             guard room >= 0 else { break }
             recent.insert(line, at: 0)
         }
+        #if APP_STORE
+        let keys = "App Store 版，不带"
+        #else
+        let keys = "\(volumeKeysMode.rawValue)，在接管：\(isListeningToKeys)"
+        #endif
         let text = """
         \(AppInfo.name) \(AppInfo.version)
         \(ProcessInfo.processInfo.operatingSystemVersionString)
         状态：\(status)，权限：\(permission)，问题：\(routeProblem ?? "无")
-        音量键：\(volumeKeysMode.rawValue)，在接管：\(isListeningToKeys)
+        音量键：\(keys)
         音乐 App：\(musicApps.filter(\.isOn).map(\.bundleID).joined(separator: "、"))
         正在播放：\(playing.sorted().joined(separator: "、"))
 

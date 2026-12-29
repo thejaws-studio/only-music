@@ -18,14 +18,20 @@ struct HomePage: View {
                 Lane(symbol: "music.note", color: .accentColor, title: "音乐", detail: musicNames) {
                     SpeakerPicker(model: model)
                     SpeakerVolume(model: model)
+                    #if !APP_STORE
                     if model.volumeKeysControlSpeaker { VolumeKeysHint() }
+                    #endif
                 }
                 Lane(symbol: "bell.fill", color: .gray, title: "其他所有声音", detail: String(localized: "微信、视频、提示音")) {
                     Label(model.otherOutputName ?? String(localized: "这台 Mac"), systemImage: model.otherOutputSymbol)
+                    #if !APP_STORE
                     if !model.volumeKeysControlSpeaker { VolumeKeysHint() }
+                    #endif
                 }
+                #if !APP_STORE
                 VolumeKeysPicker(model: model)
                 if model.needsAccessibility { AccessibilityNote(model: model) }
+                #endif
             }
             Section("从音箱播放的 App") {
                 MusicAppRows(model: model)

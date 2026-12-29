@@ -1,3 +1,4 @@
+#if !APP_STORE // App Store 版不带音量键
 import AppKit
 import SwiftUI
 
@@ -99,3 +100,4 @@ private struct VolumeHUDView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
     }
 }
+#endif

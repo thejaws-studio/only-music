@@ -1,3 +1,4 @@
+#if !APP_STORE // App Store 版不带音量键
 import AppKit
 import os
 
@@ -127,3 +128,4 @@ final class VolumeKeys: @unchecked Sendable {
         return runLoop!
     }()
 }
+#endif

@@ -85,6 +85,7 @@ struct SpeakerVolume: View {
     }
 }
 
+#if !APP_STORE
 /// 键盘音量键归谁管。
 struct VolumeKeysPicker: View {
     let model: AppModel
@@ -170,6 +171,7 @@ struct AccessibilityNote: View {
         }
     }
 }
+#endif
 
 struct StatusSymbol: View {
     let tone: StatusMessage.Tone

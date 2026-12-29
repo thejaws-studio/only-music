@@ -34,7 +34,9 @@ struct Preferences {
     var speakerUID: String?
     var speakerName: String?
     var musicApps = MusicApp.presets
+    #if !APP_STORE
     var volumeKeys = VolumeKeysMode.mac
+    #endif
 
     private static let store = UserDefaults.standard
 
@@ -43,7 +45,9 @@ struct Preferences {
         preferences.isOn = store.bool(forKey: "isOn")
         preferences.speakerUID = store.string(forKey: "speakerUID")
         preferences.speakerName = store.string(forKey: "speakerName")
+        #if !APP_STORE
         preferences.volumeKeys = store.string(forKey: "volumeKeys").flatMap(VolumeKeysMode.init(rawValue:)) ?? .mac
+        #endif
         if let saved = store.array(forKey: "musicApps") as? [[String: Any]] {
             let apps = saved.compactMap { item -> MusicApp? in
                 guard let bundleID = item["id"] as? String else { return nil }
@@ -64,7 +68,9 @@ struct Preferences {
         Self.store.set(isOn, forKey: "isOn")
         Self.store.set(speakerUID, forKey: "speakerUID")
         Self.store.set(speakerName, forKey: "speakerName")
+        #if !APP_STORE
         Self.store.set(volumeKeys.rawValue, forKey: "volumeKeys")
+        #endif
         Self.store.set(
             musicApps.map { ["id": $0.bundleID, "name": $0.name, "on": $0.isOn] as [String: Any] },
             forKey: "musicApps"

@@ -7,6 +7,7 @@
 加一种语言：复制 Resources/en.lproj，改名成那种语言的代码，再把等号右边翻译掉。
 只进记录、用户看不到的文字，在前面的注释里写上“不翻译”，会跳过紧接着的那一段。
 """
+import os
 import re
 import shutil
 import sys
@@ -95,10 +96,25 @@ class Scanner:
             self.found.append((line, key))
 
 
-def used_keys():
+def compiled(text, app_store):
+    """去掉这个版本不会编译的代码。只认得 `#if APP_STORE` 和 `#if !APP_STORE`，行数保持不变。"""
+    lines, inside, keep = [], False, True
+    for line in text.split("\n"):
+        word = line.split("//")[0].strip()
+        if word in ("#if APP_STORE", "#if !APP_STORE"):
+            inside, keep, line = True, app_store == (word == "#if APP_STORE"), ""
+        elif inside and word == "#else":
+            keep, line = not keep, ""
+        elif inside and word == "#endif":
+            inside, keep, line = False, True, ""
+        lines.append(line if keep else "")
+    return "\n".join(lines)
+
+
+def used_keys(app_store):
     keys = {}
     for path in sorted(SOURCES.rglob("*.swift")):
-        scanner = Scanner(path.read_text(encoding="utf-8"))
+        scanner = Scanner(compiled(path.read_text(encoding="utf-8"), app_store))
         scanner.scan()
         for line, key in scanner.found:
             keys.setdefault(key, f"{path.relative_to(ROOT)}:{line}")
@@ -125,7 +141,7 @@ def languages():
 
 
 def check():
-    keys, problems = used_keys(), []
+    keys, problems = {**used_keys(True), **used_keys(False)}, []
     for folder in languages():
         table, bad = read_table(folder / "Localizable.strings")
         problems += bad
@@ -142,10 +158,16 @@ def check():
 
 
 def build(target):
+    # 每个版本只带自己用得到的文字。
+    keys = used_keys(os.environ.get("APP_STORE") == "1")
     for folder in [*languages(), RESOURCES / f"{SOURCE_LANGUAGE}.lproj"]:
         shutil.copytree(folder, target / folder.name, dirs_exist_ok=True)
+    for folder in languages():
+        table, _ = read_table(folder / "Localizable.strings")
+        lines = [f'"{key}" = "{table[key]}";' for key in keys]
+        (target / folder.name / "Localizable.strings").write_text("\n".join(lines) + "\n", encoding="utf-8")
     # 中文就是键本身。没有这张表的话，系统会拿英文来顶替。
-    lines = [f'"{key}" = "{key}";' for key in used_keys()]
+    lines = [f'"{key}" = "{key}";' for key in keys]
     (target / f"{SOURCE_LANGUAGE}.lproj/Localizable.strings").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return 0
 

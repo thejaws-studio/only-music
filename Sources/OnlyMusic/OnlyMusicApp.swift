@@ -4,7 +4,9 @@ import SwiftUI
 @main
 enum Main {
     @MainActor static func main() {
+        #if !APP_STORE
         CaptureAccess.answerAndExitIfAsked()
+        #endif
         OnlyMusicApp.main()
     }
 }

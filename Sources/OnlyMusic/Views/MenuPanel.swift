@@ -23,11 +23,13 @@ struct MenuPanel: View {
                 Text("从音箱播放的 App").font(.callout).foregroundStyle(.secondary)
                 MusicAppRows(model: model)
             }
+            #if !APP_STORE
             Divider()
             VStack(alignment: .leading, spacing: 8) {
                 VolumeKeysPicker(model: model, isNarrow: true)
                 if model.needsAccessibility { AccessibilityNote(model: model) }
             }
+            #endif
             Divider()
             HStack {
                 Button("打开主窗口") {

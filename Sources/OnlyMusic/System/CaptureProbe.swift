@@ -1,3 +1,4 @@
+#if APP_STORE
 import AudioToolbox
 import AVFoundation
 import CoreAudio
@@ -22,7 +23,7 @@ final class CaptureProbe: @unchecked Sendable {
     /// 听到过自己放的声音。
     var hasHeard: Bool { peak.withLock { $0 } > Self.loudness / 10 }
 
-    /// 开始放、开始听。返回哪一步没成功，都成功就是 `nil`。
+    /// 开始放、开始听。返回哪一步没成功，都成功就是 `nil`。只进记录，不翻译。
     func start() -> String? {
         let format = engine.outputNode.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { return "没有能放声音的设备" }
@@ -57,11 +58,12 @@ final class CaptureProbe: @unchecked Sendable {
         status = AudioHardwareCreateAggregateDevice(settings as CFDictionary, &device)
         guard status == noErr else { return "建不了通道：\(status)" }
         status = AudioDeviceCreateIOProcIDWithBlock(&callback, device, queue) { [peak] _, input, _, _, _ in
-            var loudest: Float = 0
+            var found: Float = 0
             for buffer in UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)) {
                 guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
-                for index in 0 ..< Int(buffer.mDataByteSize) / MemoryLayout<Float>.size { loudest = max(loudest, abs(data[index])) }
+                for index in 0 ..< Int(buffer.mDataByteSize) / MemoryLayout<Float>.size { found = max(found, abs(data[index])) }
             }
+            let loudest = found
             peak.withLock { $0 = max($0, loudest) }
         }
         guard status == noErr else { return "听不了通道：\(status)" }
@@ -97,3 +99,4 @@ final class CaptureProbe: @unchecked Sendable {
         return status == noErr && object != kAudioObjectUnknown ? object : nil
     }
 }
+#endif

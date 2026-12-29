@@ -1,3 +1,62 @@
+#if APP_STORE
+import CoreFoundation
+import Foundation
+import SpeakerLogic
+
+/// 查询和申请“系统录音”权限，App Store 版。
+///
+/// 苹果没有公开的查询接口，商店又只许用公开的，所以靠 `CaptureProbe` 实际试一次。
+/// 每次新建通道都会重新认权限，用户在系统设置里改了，下一次就能试出来，不用重开 App。
+enum CaptureAccess {
+    /// 上次试出来的结果，下次打开 App 时先照它做，再马上重新试一次。
+    private static let key = "audioCaptureAnswer"
+
+    @MainActor private static var answer: CapturePermission = {
+        switch UserDefaults.standard.string(forKey: key) {
+        case "granted": .granted
+        case "denied": .denied
+        default: .notAsked
+        }
+    }()
+
+    @MainActor static func current() -> CapturePermission { answer }
+
+    /// 重新试一次。从没问过用户时不试，因为一试系统就会弹窗。
+    @MainActor static func refresh(_ completion: @escaping @MainActor () -> Void) {
+        guard answer != .notAsked else { return completion() }
+        listen(for: 2, completion)
+    }
+
+    /// 试一次。从没问过用户时，系统会弹出授权窗口，等用户选完。
+    ///
+    /// 用户选了“不允许”，系统不会告诉我们，和还没选分不出来，所以等一会儿没有声音就当作没允许。
+    /// 之后用户再去选“允许”也来得及：`AppModel` 会隔一会儿再试。
+    @MainActor static func request(_ completion: @escaping @MainActor () -> Void) {
+        listen(for: answer == .notAsked ? 20 : 2, completion)
+    }
+
+    @MainActor private static func listen(for seconds: TimeInterval, _ completion: @escaping @MainActor () -> Void) {
+        let probe = CaptureProbe()
+        Task.detached(priority: .userInitiated) {
+            let problem = probe.start()
+            let deadline = Date(timeIntervalSinceNow: seconds)
+            while problem == nil, !probe.hasHeard, Date() < deadline { try? await Task.sleep(for: .milliseconds(50)) }
+            let hasHeard = probe.hasHeard
+            probe.stop()
+            await MainActor.run {
+                if let problem {
+                    // 没试成，不能说明有没有权限，保持原来的判断。
+                    Log.write("试不出录音权限：\(problem)")
+                } else {
+                    answer = hasHeard ? .granted : .denied
+                    UserDefaults.standard.set(hasHeard ? "granted" : "denied", forKey: key)
+                }
+                completion()
+            }
+        }
+    }
+}
+#else
 import CoreFoundation
 import Foundation
 import SpeakerLogic
@@ -81,3 +140,4 @@ enum CaptureAccess {
         }
     }
 }
+#endif
