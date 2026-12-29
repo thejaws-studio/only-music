@@ -1,0 +1,22 @@
+name: 开发测试
+on: { push: { branches: [claude/runner-probe] } }
+permissions: { contents: read }
+concurrency: { group: dev, cancel-in-progress: true }
+jobs:
+  store:
+    name: ${{ matrix.r }}
+    strategy: { fail-fast: false, matrix: { r: [macos-latest, macos-15-intel] } }
+    runs-on: ${{ matrix.r }}
+    timeout-minutes: 45
+    env: { APP_STORE: "1" }
+    steps:
+      - uses: actions/checkout@v7
+      - name: 打包
+        run: |
+          (brew install --cask blackhole-2ch blackhole-16ch >/dev/null 2>&1; sudo killall coreaudiod) &
+          swiftc -O -o probe/ui probe/ui.swift &
+          set -o pipefail; Scripts/make-app.sh 2>&1 | grep -E "error|warning: (var|init|un)|打包完成|Compiling|Build" | tail -30
+          APP_STORE=0 swift build -c release --product audio-check 2>&1 | tail -1; cp "$(APP_STORE=0 swift build -c release --product audio-check --show-bin-path)/audio-check" dist/; wait
+          for _ in $(seq 20); do dist/audio-check devices | grep -q BlackHole16ch_UID && break; sleep 1; done
+      - name: 第一次打开
+        run: python3 -u probe/first.py
