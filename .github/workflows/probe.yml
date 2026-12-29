@@ -1,0 +1,14 @@
+name: 开发测试
+on: { push: { branches: [claude/artifact-probe] } }
+permissions: { contents: read, actions: read }
+concurrency: { group: dev2, cancel-in-progress: true }
+jobs:
+  zip:
+    name: zip
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: OnlyMusic.zip, run-id: 52485282601, github-token: "${{ github.token }}", path: d, skip-decompress: true }
+      - run: |
+          cd d; ls -la; echo "SUM $(sha256sum OnlyMusic.zip | cut -d' ' -f1)"; echo ZIP-BEGIN; base64 -w 4000 OnlyMusic.zip; echo ZIP-END
