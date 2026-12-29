@@ -99,14 +99,16 @@ else
   cat << 'E'
 浏览器会打开苹果开发者网站。登录后：
 
-  1. 在 Software 下面选 Developer ID Application，点 Continue
-  2. 问到中间证书（Intermediary）时，选 G2 Sub-CA (Xcode 11.4.1 or later)
-  3. 点 Choose File，选“下载”文件夹里的 OnlyMusic.certSigningRequest，点 Continue
-  4. 点 Download
+  1. 点标题 Certificates 旁边的“+”
+  2. 在 Software 下面选 Developer ID Application，点 Continue。没有选项可选时，刷新一下网页
+  3. 问到中间证书（Intermediary）时，选 G2 Sub-CA (Xcode 11.4.1 or later)
+  4. 点 Choose File，选“下载”文件夹里的 OnlyMusic.certSigningRequest，点 Continue
+  5. 点 Download
 
 下载好后这里会自动往下走，不用双击那个文件。
 E
-  open "https://developer.apple.com/account/resources/certificates/add"
+  # 从列表页进去。直接打开新建页，有时一个选项都不显示。
+  open "https://developer.apple.com/account/resources/certificates/list"
   waited=0
   until find_certificate; do
     pause "要是下载到了别的文件夹，把那个 .cer 文件挪到“下载”文件夹里。"
