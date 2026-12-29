@@ -41,6 +41,7 @@ final class CaptureProbe: @unchecked Sendable {
             }
         }
         guard status == noErr else { return "放不出声音：\(status)" }
+        leaveInputAlone()
         status = AudioDeviceStart(output, player)
         guard status == noErr else { return "放不出声音：\(status)" }
 
@@ -95,6 +96,34 @@ final class CaptureProbe: @unchecked Sendable {
             AudioDeviceDestroyIOProcID(output, player)
         }
         player = nil
+    }
+
+    /// 有的设备又能放又能录，打开它时系统会连录音口一起打开，算成在用麦克风。我们只放不录，所以关掉。
+    private func leaveInputAlone() {
+        guard let player else { return }
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyIOProcStreamUsage,
+            mScope: kAudioObjectPropertyScopeInput,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(output, &address, 0, nil, &size) == noErr,
+              size >= MemoryLayout<AudioHardwareIOProcStreamUsage>.size
+        else { return }
+        let memory = UnsafeMutableRawPointer.allocate(
+            byteCount: Int(size), alignment: MemoryLayout<AudioHardwareIOProcStreamUsage>.alignment
+        )
+        defer { memory.deallocate() }
+        memory.initializeMemory(as: UInt8.self, repeating: 0, count: Int(size))
+        let usage = memory.assumingMemoryBound(to: AudioHardwareIOProcStreamUsage.self)
+        usage.pointee.mIOProc = unsafeBitCast(player, to: UnsafeMutableRawPointer.self)
+        guard AudioObjectGetPropertyData(output, &address, 0, nil, &size, memory) == noErr else { return }
+        // 结构体末尾是一串开关，每个录音口一个，全部关掉。
+        let switches = MemoryLayout<AudioHardwareIOProcStreamUsage>.offset(of: \.mStreamIsOn)!
+        for index in 0 ..< Int(usage.pointee.mNumberStreams) {
+            memory.storeBytes(of: 0, toByteOffset: switches + index * MemoryLayout<UInt32>.size, as: UInt32.self)
+        }
+        AudioObjectSetPropertyData(output, &address, 0, nil, size, memory)
     }
 
     /// 读系统的一项音频属性；`about` 是要问的对象。
