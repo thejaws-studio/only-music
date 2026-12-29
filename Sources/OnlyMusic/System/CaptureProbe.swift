@@ -1,7 +1,6 @@
 #if APP_STORE
-import AudioToolbox
-import AVFoundation
 import CoreAudio
+import Foundation
 import os
 
 /// 只用公开的接口，试出有没有“系统录音”权限。App Store 版用。
@@ -13,9 +12,10 @@ final class CaptureProbe: @unchecked Sendable {
     /// 约 -94 分贝，任何喇叭都放不出能听见的动静，但足够和真正的静音区分开。
     private static let loudness: Float = 0.00002
 
-    private let engine = AVAudioEngine()
     private let peak = OSAllocatedUnfairLock(initialState: Float(0))
-    private let queue = DispatchQueue(label: "app.onlymusic.probe")
+    private let queue = DispatchQueue(label: "app.onlymusic.probe", qos: .userInitiated)
+    private var output = AudioObjectID(kAudioObjectUnknown)
+    private var player: AudioDeviceIOProcID?
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var device = AudioObjectID(kAudioObjectUnknown)
     private var callback: AudioDeviceIOProcID?
@@ -25,28 +25,37 @@ final class CaptureProbe: @unchecked Sendable {
 
     /// 开始放、开始听。返回哪一步没成功，都成功就是 `nil`。只进记录，不翻译。
     func start() -> String? {
-        let format = engine.outputNode.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else { return "没有能放声音的设备" }
+        guard let speaker: AudioObjectID = Self.read(kAudioHardwarePropertyDefaultOutputDevice), speaker != kAudioObjectUnknown
+        else { return "没有能放声音的设备" }
+        output = speaker
         var phase = 0.0
-        let step = 2 * Double.pi * 1000 / format.sampleRate
-        let source = AVAudioSourceNode(format: format) { _, _, frames, buffers in
-            let channels = UnsafeMutableAudioBufferListPointer(buffers)
-            for frame in 0 ..< Int(frames) {
-                let sample = Float(sin(phase)) * Self.loudness
-                phase += step
-                for channel in channels { channel.mData?.assumingMemoryBound(to: Float.self)[frame] = sample }
+        var status = AudioDeviceCreateIOProcIDWithBlock(&player, output, queue) { _, _, _, buffers, _ in
+            for buffer in UnsafeMutableAudioBufferListPointer(buffers) {
+                guard let data = buffer.mData?.assumingMemoryBound(to: Float.self), buffer.mNumberChannels > 0 else { continue }
+                let channels = Int(buffer.mNumberChannels)
+                for frame in 0 ..< Int(buffer.mDataByteSize) / MemoryLayout<Float>.size / channels {
+                    let sample = Float(sin(phase)) * Self.loudness
+                    phase += 0.13
+                    for channel in 0 ..< channels { data[frame * channels + channel] = sample }
+                }
             }
-            return noErr
         }
-        engine.attach(source)
-        engine.connect(source, to: engine.mainMixerNode, format: format)
-        do { try engine.start() } catch { return "放不出声音：\(error.localizedDescription)" }
+        guard status == noErr else { return "放不出声音：\(status)" }
+        status = AudioDeviceStart(output, player)
+        guard status == noErr else { return "放不出声音：\(status)" }
 
-        guard let me = Self.myProcess() else { return "系统里还没有这个 App 的声音" }
+        // 刚开始放时，系统要过一会儿才把我们列进“在放声音的 App”。
+        var me: AudioObjectID?
+        for _ in 0 ..< 20 where me == nil {
+            me = Self.read(kAudioHardwarePropertyTranslatePIDToProcessObject, about: getpid())
+            if me == kAudioObjectUnknown { me = nil }
+            if me == nil { usleep(25000) }
+        }
+        guard let me else { return "系统里还没有这个 App 的声音" }
         let description = CATapDescription(stereoMixdownOfProcesses: [me])
         description.isPrivate = true
         description.muteBehavior = .unmuted
-        var status = AudioHardwareCreateProcessTap(description, &tap)
+        status = AudioHardwareCreateProcessTap(description, &tap)
         guard status == noErr else { return "接不了声音：\(status)" }
 
         let settings: [String: Any] = [
@@ -81,22 +90,28 @@ final class CaptureProbe: @unchecked Sendable {
         if tap != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tap) }
         device = AudioObjectID(kAudioObjectUnknown)
         tap = AudioObjectID(kAudioObjectUnknown)
-        engine.stop()
+        if let player {
+            AudioDeviceStop(output, player)
+            AudioDeviceDestroyIOProcID(output, player)
+        }
+        player = nil
     }
 
-    private static func myProcess() -> AudioObjectID? {
+    /// 读系统的一项音频属性；`about` 是要问的对象。
+    private static func read(_ selector: AudioObjectPropertySelector, about subject: pid_t? = nil) -> AudioObjectID? {
         var address = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyTranslatePIDToProcessObject,
+            mSelector: selector,
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain
         )
-        var pid = getpid()
-        var object = AudioObjectID(kAudioObjectUnknown)
+        var pid = subject ?? 0
+        var answer = AudioObjectID(kAudioObjectUnknown)
         var size = UInt32(MemoryLayout<AudioObjectID>.size)
         let status = AudioObjectGetPropertyData(
-            AudioObjectID(kAudioObjectSystemObject), &address, UInt32(MemoryLayout<pid_t>.size), &pid, &size, &object
+            AudioObjectID(kAudioObjectSystemObject), &address,
+            subject == nil ? 0 : UInt32(MemoryLayout<pid_t>.size), &pid, &size, &answer
         )
-        return status == noErr && object != kAudioObjectUnknown ? object : nil
+        return status == noErr ? answer : nil
     }
 }
 #endif
