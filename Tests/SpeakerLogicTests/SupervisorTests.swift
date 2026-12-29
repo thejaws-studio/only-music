@@ -127,7 +127,7 @@ struct SupervisorTests {
         #expect(verdicts(10, &health, from: 12) { _ in (true, 0) }.map(\.0) == [15])
     }
 
-    @Test("一直静音的播放器，重建三次就不再折腾；自己重建的不重新算")
+    @Test("一直静音的播放器，重建四次就不再折腾；自己重建的不重新算")
     func silentForever() {
         var health = CaptureHealth(hasHeardAudio: true)
         var rebuilds: [Int] = []
@@ -138,7 +138,7 @@ struct SupervisorTests {
             rebuilds.append(second)
             health.connected(now: Double(second))
         }
-        #expect(rebuilds == [3, 10, 40])
+        #expect(rebuilds == [3, 6, 12, 40])
     }
 
     @Test("放着放着变成静音，重建两次，之后不再折腾")

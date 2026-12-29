@@ -431,15 +431,20 @@ def scenario_manual_idle_crash():
         app.show_log()
 
     # 开头一直静音，App 会以为通道坏了而重建。这时重建不能漏声音，也不能耽误后面的音乐。
+    # 重建时 macOS 26 偶尔又给一个没有声音的通道，App 会再重建一次，所以给它三秒。
     stop_tone(MUSIC)
     time.sleep(1.5)
     seen = len(app.lines())
-    rec = Listening(8)
+    rec = Listening(10)
     started = time.time()
     start_tone(MUSIC, 440, silence=5)
     rec.finish()
     rebuilt = any("重建通道" in line for line in app.lines()[seen:])
-    ok, text = separated(rec, started + 6.8)
+    ok, text = separated(rec, started + 6.8, started + 7.8)
+    if not ok:
+        print(f"    出声后一开始不对：{text}")
+        ok, text = separated(rec, started + 8.8)
+        text += "，多等了两秒"
     leak = rec.seconds_heard(MAC, 1, started)
     if not check("开头静 5 秒的歌：悄悄重建过，出声后照样分得开", rebuilt and ok and leak == 0,
                  f"{'重建过' if rebuilt else '没重建'}，{text}；Mac 里漏了约 {leak:.2f} 秒"):

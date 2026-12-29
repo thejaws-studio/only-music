@@ -93,7 +93,8 @@ public struct CaptureHealth: Sendable {
     /// 放着放着静音了：多半只是暂停。很多播放器暂停后还会输出几秒静音。
     public static let silenceLimit: TimeInterval = 7.5
     /// 从静音开始算起，到这些时刻各重建一次。都试过就不再折腾。
-    private static let startSchedule = [silentStartLimit, 10, 40]
+    /// 重建出来的通道偶尔也没有声音，所以开头试得勤一点：本来就是静音，重建时听不出来。
+    private static let startSchedule = [silentStartLimit, 6, 12, 40]
     private static let pauseSchedule = [silenceLimit, 37.5]
     /// 刚重建完，系统会有一小会儿认为没在放，这不算停下。
     private static let settling: TimeInterval = 3
