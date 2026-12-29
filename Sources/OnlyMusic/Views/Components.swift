@@ -241,8 +241,15 @@ struct InstalledApp: Identifiable {
     }
 }
 
+/// 官网上的页面。界面是中文就打开中文页。
 enum Links {
-    static let releases = URL(string: "https://github.com/thejaws-studio/only-music/releases")!
-    static let source = URL(string: "https://github.com/thejaws-studio/only-music")!
-    static let issues = URL(string: "https://github.com/thejaws-studio/only-music/issues")!
+    static let home = page("")
+    static let privacy = page("privacy/")
+    /// 帮助页最下面的留言表单。
+    static let contact = page("support/#contact")
+
+    private static func page(_ path: String) -> URL {
+        let isChinese = Bundle.main.preferredLocalizations.first?.hasPrefix("zh") ?? false
+        return URL(string: "https://thejaws.org/\(isChinese ? "zh/" : "")works/onlymusic/\(path)")!
+    }
 }

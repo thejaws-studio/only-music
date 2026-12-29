@@ -122,9 +122,9 @@
 "用来把音乐转送到音箱。不保存，也不上传。" = "Used to send music to the speaker. Nothing is saved or uploaded.";
 "关于" = "About";
 "版本" = "Version";
-"免费，开源" = "Free and open source";
-"看有没有新版本" = "See Releases";
-"源代码" = "Source Code";
+"官网" = "Website";
+"看有没有新版本" = "Check for a New Version";
+"隐私政策" = "Privacy Policy";
 
 /* 帮助 */
 "现在的状态" = "Status";
@@ -160,7 +160,7 @@
 "里面只有设备名、App 名和最近的动作，没有声音内容。" = "It lists device names, app names and recent activity. It contains no audio.";
 "复制诊断信息" = "Copy Diagnostics";
 "已复制" = "Copied";
-"第二步：粘贴给开发者" = "Step 2: Send it to the developer";
-"新建一个问题，说说你遇到了什么。" = "Open a new issue and describe what happened.";
-"打开 GitHub" = "Open GitHub";
+"第二步：发给我们" = "Step 2: Send it to us";
+"在网页最下面留言，说说你遇到了什么，再把诊断信息粘贴进去。" = "At the bottom of the page, describe what happened and paste the diagnostics into your message.";
+"打开网页" = "Open Web Page";
 "再看一遍快速上手" = "Show Get Started Again";

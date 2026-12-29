@@ -45,10 +45,10 @@ struct SettingsPage: View {
             }
             Section("关于") {
                 LabeledContent("版本", value: AppInfo.version)
-                LabeledContent("免费，开源") {
+                LabeledContent("官网") {
                     HStack(spacing: 14) {
-                        Link("看有没有新版本", destination: Links.releases)
-                        Link("源代码", destination: Links.source)
+                        Link("看有没有新版本", destination: Links.home)
+                        Link("隐私政策", destination: Links.privacy)
                     }
                 }
             }

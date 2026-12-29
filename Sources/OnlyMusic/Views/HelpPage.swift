@@ -63,10 +63,10 @@ struct HelpPage: View {
                     Text("里面只有设备名、App 名和最近的动作，没有声音内容。")
                 }
                 LabeledContent {
-                    Link("打开 GitHub", destination: Links.issues)
+                    Link("打开网页", destination: Links.contact)
                 } label: {
-                    Text("第二步：粘贴给开发者")
-                    Text("新建一个问题，说说你遇到了什么。")
+                    Text("第二步：发给我们")
+                    Text("在网页最下面留言，说说你遇到了什么，再把诊断信息粘贴进去。")
                 }
             }
             Section {

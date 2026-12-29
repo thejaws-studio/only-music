@@ -1,7 +1,7 @@
 #!/bin/bash
 # 给官网版办苹果的正式签名。在自己的 Mac 上运行。证书一年到期，到时再运行一次。
 #
-#   curl -fsSL https://raw.githubusercontent.com/thejaws-studio/only-music/main/Scripts/setup-signing.sh -o /tmp/setup-signing.sh && bash /tmp/setup-signing.sh
+#   gh api repos/thejaws-studio/only-music/contents/Scripts/setup-signing.sh -H "Accept: application/vnd.github.raw" > /tmp/setup-signing.sh && bash /tmp/setup-signing.sh
 #
 # 一共要两样东西，办好后存进这个项目在 GitHub 的加密设置：
 #   1. Developer ID 证书，用来签名

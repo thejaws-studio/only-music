@@ -732,6 +732,14 @@ final class AppModel {
             ].compactMap { $0 }.joined(separator: "、")
             return "- \(device.name)（\(device.transportDescription)，\(Int(device.nominalSampleRate)) Hz，\(maskedUID(device.uid))）\(marks)"
         }
+        // 官网的留言框最多 5000 字，还要留地方写遇到了什么，所以只带放得下的最近记录。
+        var recent: [String] = []
+        var room = 3500
+        for line in Log.lines.reversed() {
+            room -= line.count + 1
+            guard room >= 0 else { break }
+            recent.insert(line, at: 0)
+        }
         let text = """
         \(AppInfo.name) \(AppInfo.version)
         \(ProcessInfo.processInfo.operatingSystemVersionString)
@@ -744,7 +752,7 @@ final class AppModel {
         \(devices.joined(separator: "\n"))
 
         最近记录：
-        \(Log.lines.joined(separator: "\n"))
+        \(recent.joined(separator: "\n"))
         """
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)

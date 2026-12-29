@@ -3,8 +3,8 @@ name: 编译和测试
 on:
   push:
     branches: [main]
-    # 只改文字不用重测。发布见 release.yml。
-    paths-ignore: ["**.md", "docs/**", ".github/workflows/release.yml"]
+    # 只改文字不用重测。发布的步骤见 CLAUDE.md。
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
   workflow_dispatch:
 

@@ -1,5 +1,3 @@
-**中文** | [English](README.en.md)
-
 # 只放音乐（OnlyMusic）
 
 让蓝牙音箱只放音乐。微信语音、视频和提示音都留在 Mac 自己的喇叭里。
@@ -8,17 +6,15 @@
 - 只接管你选的音乐 App，不碰微信、会议和浏览器。
 - 第一次打开有四步引导，做完一步自动打勾。
 - 不装驱动，不联网，声音不保存也不上传。
-- 免费、开源，中文和英文界面。
+- 免费，中文和英文界面。
 
 需要 macOS 14.4 或更新的版本，Apple 芯片和 Intel 都可以。
 
 <img src="docs/home-zh.png" width="640" alt="主页：音乐去音箱，其他所有声音留在 Mac">
 
-（测试机上的截图。“测试音箱”和 BlackHole 是测试用的虚拟声卡，你看到的会是自己的音箱和 Mac。）
-
 ## 安装
 
-1. 下载 [OnlyMusic.zip](https://github.com/thejaws-studio/only-music/releases/latest/download/OnlyMusic.zip)，解压后把“只放音乐”拖进“应用程序”。
+1. 下载 [OnlyMusic.zip](https://thejaws.org/download/OnlyMusic.zip)，解压后把“只放音乐”拖进“应用程序”。
 2. 双击打开。它是从网上下载的，macOS 第一次会问一句要不要打开，点“打开”。
 3. 跟着窗口里的“快速上手”做四步：连音箱、选音箱、点“允许”、放首歌。
 
@@ -64,7 +60,7 @@
 
 ## 遇到问题
 
-App 里的“帮助”按问题列出了做法。还是不行，就点“复制诊断信息”，贴到 [Issues](../../issues)。
+App 里的“帮助”按问题列出了做法。还是不行，就点“复制诊断信息”，贴到[官网帮助页](https://thejaws.org/zh/works/onlymusic/support/)最下面的留言框。
 里面只有设备名、App 名和最近的动作，蓝牙地址已打码，没有任何声音内容。
 
 ## 原理
@@ -74,7 +70,7 @@ macOS 14.2 起，苹果提供了公开接口（Core Audio process tap）：经�
 
 App 崩溃或被强制退出时，系统会自动撤销这一切，音乐回到默认的喇叭，不会没声音。
 
-## 自己编译
+## 编译和测试
 
 ```bash
 Scripts/make-app.sh
@@ -90,4 +86,4 @@ open dist/OnlyMusic.app
 
 接管和转送声音的引擎来自 [AudioSplit](https://github.com/Ramch16/AudioSplit)（MIT 许可），改动见 `Sources/AudioSplitEngine/README.md`。
 
-本项目使用 MIT 许可。
+代码不公开，保留所有权利，见 `LICENSE`。App 可以免费下载使用。
