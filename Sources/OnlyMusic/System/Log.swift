@@ -8,9 +8,10 @@ enum Log {
     private static let limit = 200
     private(set) static var lines: [String] = []
 
-    /// 自动测试用：设置了这个环境变量就同时写到文件。
+    /// 自动测试用：设置了这个环境变量就同时写到文件。`-` 是标准输出，沙盒里写不了别处的文件。
     private static let file: FileHandle? = {
         guard let path = ProcessInfo.processInfo.environment["ONLYMUSIC_LOG"] else { return nil }
+        if path == "-" { return .standardOutput }
         FileManager.default.createFile(atPath: path, contents: nil)
         return FileHandle(forWritingAtPath: path)
     }()

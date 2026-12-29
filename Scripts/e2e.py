@@ -29,6 +29,8 @@ PROGRAM = "Contents/MacOS/OnlyMusic"
 SPEAKER, MAC = "BlackHole16ch_UID", "BlackHole2ch_UID"
 MUSIC, CHAT = "test.onlymusic.music", "test.onlymusic.chat"
 LOUD, QUIET = 0.05, 0.005
+# App Store 版开着沙盒：设置不能从外面写，只能打开时带进去；记录不能写到别处，只能写到标准输出。
+STORE = os.environ.get("APP_STORE") == "1"
 REPEATS = int(os.environ.get("E2E_REPEATS", 6))
 
 results = []
@@ -110,6 +112,21 @@ def allow_pressing_keys():
 
 # ---- 被测 App ----
 
+settings = {}
+
+
+def change_setting(key, kind=None, value=None):
+    """改一项设置，像用户在界面里改过一样；不给值就是恢复默认。"""
+    if STORE:
+        settings.pop(key, None)
+        if value is not None:
+            settings[key] = f"<{'true' if value == 'YES' else 'false'}/>" if kind == "-bool" else value
+    elif value is None:
+        run("defaults", "delete", BUNDLE, key)
+    else:
+        run("defaults", "write", BUNDLE, key, kind, value)
+
+
 class OnlyMusic:
     launches = 0
 
@@ -117,8 +134,13 @@ class OnlyMusic:
         OnlyMusic.launches += 1
         self.log = OUT / f"app-{OnlyMusic.launches}.log"
         self.log.unlink(missing_ok=True)
-        run("open", "-n", "-g", "--env", f"ONLYMUSIC_LOG={self.log}", APP,
-            *(["--args", *arguments] if arguments else []))
+        if STORE:
+            self.log.touch()
+            arguments = [part for key, value in settings.items() for part in (f"-{key}", value)] + list(arguments)
+            log = ["--env", "ONLYMUSIC_LOG=-", "--stdout", self.log]
+        else:
+            log = ["--env", f"ONLYMUSIC_LOG={self.log}"]
+        run("open", "-n", "-g", *log, APP, *(["--args", *arguments] if arguments else []))
         self.pid = wait_for(self._find_pid, 10)
         self.started = time.time()
         if not self.pid:
@@ -283,12 +305,16 @@ def prepare():
         sys.exit("没有装好 BlackHole 虚拟声卡")
     for bundle in (MUSIC, CHAT):
         make_tone_app(bundle)
-    settings = WORK / "settings.plist"
-    settings.write_bytes(plistlib.dumps({
-        "isOn": True, "speakerUID": SPEAKER, "speakerName": "测试音箱",
-        "musicApps": [{"id": MUSIC, "name": "测试音乐", "on": True}],
-    }))
-    run("defaults", "import", BUNDLE, settings)
+    if STORE:
+        settings.update(isOn="YES", speakerUID=SPEAKER, speakerName="测试音箱",
+                        musicApps=f'({{id = "{MUSIC}"; name = "测试音乐";}})')
+    else:
+        saved = WORK / "settings.plist"
+        saved.write_bytes(plistlib.dumps({
+            "isOn": True, "speakerUID": SPEAKER, "speakerName": "测试音箱",
+            "musicApps": [{"id": MUSIC, "name": "测试音乐", "on": True}],
+        }))
+        run("defaults", "import", BUNDLE, saved)
     default_output(MAC)
 
 
@@ -309,12 +335,12 @@ def scenario_window():
     check("再打开一份时，新的接手，旧的退出", alone and second.pid != first.pid)
     second.end()
 
-    run("defaults", "write", BUNDLE, "showsDockIcon", "-bool", "NO")
+    change_setting("showsDockIcon", "-bool", "NO")
     app = OnlyMusic()
     hidden = wait_for(lambda: dock_presence() == "UIElement", 5)
     check("在设置里关掉后，程序坞里没有图标", hidden, dock_presence())
     app.end()
-    run("defaults", "delete", BUNDLE, "showsDockIcon")
+    change_setting("showsDockIcon")
 
 
 def scenario_connect_and_quit():
@@ -525,7 +551,7 @@ def scenario_volume_keys():
     default_output(MAC)
     for device in (SPEAKER, MAC):
         run(CHECK, "volume", device, "0.5")
-    run("defaults", "write", BUNDLE, "volumeKeys", "speaker")
+    change_setting("volumeKeys", "-string", "speaker")
     app = OnlyMusic()
     app.wait_status("active")
     time.sleep(1.5)
@@ -557,7 +583,7 @@ def scenario_volume_keys():
     speaker, _, text = both_volumes()
     check("退出后就放手", abs(speaker - 0.4375) < 0.01, text)
 
-    run("defaults", "write", BUNDLE, "volumeKeys", "automatic")
+    change_setting("volumeKeys", "-string", "automatic")
     app = OnlyMusic()
     app.wait_status("active")
     wait_separated(8)
@@ -574,7 +600,7 @@ def scenario_volume_keys():
     check("自动：音乐停了就不碰音箱", abs(speaker - 0.5625) < 0.01, text)
     press_play_pause(MUSIC)
     app.end()
-    run("defaults", "delete", BUNDLE, "volumeKeys")
+    change_setting("volumeKeys")
     for device in (SPEAKER, MAC):
         run(CHECK, "volume", device, "1")
 
@@ -646,7 +672,8 @@ def main():
         scenario_connect_and_quit()
         scenario_manual_idle_crash()
         scenario_system_trouble()
-        scenario_volume_keys()
+        if not STORE:  # 商店版不带音量键
+            scenario_volume_keys()
         scenario_menu_panel()
         scenario_denied()
         time.sleep(3)

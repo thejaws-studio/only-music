@@ -24,7 +24,7 @@ enum CaptureAccess {
     /// 重新试一次。从没问过用户时不试，因为一试系统就会弹窗。
     @MainActor static func refresh(_ completion: @escaping @MainActor () -> Void) {
         guard answer != .notAsked else { return completion() }
-        listen(for: 2, completion)
+        listen(for: oneTry, completion)
     }
 
     /// 试一次。从没问过用户时，系统会弹出授权窗口，等用户选完。
@@ -32,18 +32,27 @@ enum CaptureAccess {
     /// 用户选了“不允许”，系统不会告诉我们，和还没选分不出来，所以等一会儿没有声音就当作没允许。
     /// 之后用户再去选“允许”也来得及：`AppModel` 会隔一会儿再试。
     @MainActor static func request(_ completion: @escaping @MainActor () -> Void) {
-        listen(for: answer == .notAsked ? 20 : 2, completion)
+        listen(for: answer == .notAsked ? 20 : oneTry, completion)
     }
 
+    /// 有权限时，一般几百毫秒就能听到自己。
+    private static let oneTry: TimeInterval = 1.5
+
     @MainActor private static func listen(for seconds: TimeInterval, _ completion: @escaping @MainActor () -> Void) {
-        let probe = CaptureProbe()
         Task.detached(priority: .userInitiated) {
-            let problem = probe.start()
             let deadline = Date(timeIntervalSinceNow: seconds)
-            while problem == nil, !probe.hasHeard, Date() < deadline { try? await Task.sleep(for: .milliseconds(50)) }
-            let hasHeard = probe.hasHeard
-            probe.stop()
-            await MainActor.run {
+            var problem: String?
+            var hasHeard = false
+            // 通道建好时没有权限，之后再允许也还是静音，所以隔一会儿就新建一个。
+            repeat {
+                let probe = CaptureProbe()
+                problem = probe.start()
+                let end = Date(timeIntervalSinceNow: oneTry)
+                while problem == nil, !probe.hasHeard, Date() < end { try? await Task.sleep(for: .milliseconds(50)) }
+                hasHeard = probe.hasHeard
+                probe.stop()
+            } while problem == nil && !hasHeard && Date() < deadline
+            await MainActor.run { [problem, hasHeard] in
                 if let problem {
                     // 没试成，不能说明有没有权限，保持原来的判断。
                     Log.write("试不出录音权限：\(problem)")
