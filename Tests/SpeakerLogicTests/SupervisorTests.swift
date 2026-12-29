@@ -99,8 +99,8 @@ struct SupervisorTests {
     func silentCapture() {
         var health = CaptureHealth()
         let found = verdicts(9, &health) { _ in (true, 0) }
-        #expect(found.map(\.0) == [3, 8])
-        #expect(found.map(\.1) == [.rebuild, .neverHeard])
+        #expect(found.map(\.0) == [3, 6, 8])
+        #expect(found.map(\.1) == [.rebuild, .rebuild, .neverHeard])
         #expect(!health.hasHeardAudio)
     }
 
@@ -124,7 +124,7 @@ struct SupervisorTests {
         #expect(verdicts(10, &health) { _ in (true, 0.2) }.isEmpty)
         // 播放器退出后通道就拆掉了，重开之前不会有人来看。
         health.connected(now: 12)
-        #expect(verdicts(10, &health, from: 12) { _ in (true, 0) }.map(\.0) == [15])
+        #expect(verdicts(10, &health, from: 12) { _ in (true, 0) }.map(\.0) == [15, 18])
     }
 
     @Test("一直静音的播放器，重建四次就不再折腾；自己重建的不重新算")
