@@ -29,6 +29,7 @@ func fail(_ message: String) -> Never {
 func togglePanel(of bundleID: String, times: Int) -> (opened: Int, closed: Int) {
     guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first
     else { fail("没在运行：\(bundleID)") }
+    guard AXIsProcessTrusted() else { fail("测试工具没有“辅助功能”权限，点不到菜单栏图标") }
 
     func attribute<T>(_ element: AXUIElement, _ name: String, as: T.Type) -> T? {
         var value: CFTypeRef?

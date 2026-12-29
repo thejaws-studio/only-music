@@ -90,13 +90,22 @@ def set_permission(app, bundle, allowed, service="kTCCServiceAudioCapture"):
 
 
 def allow_pressing_keys():
-    """让测试工具能像键盘一样发出按键。"""
+    """让测试工具能像键盘一样发出按键、点菜单栏图标。"""
+    # 系统认的是“谁启动了测试”，测试机的后台程序会换名字，所以把一路启动过来的程序都算上。
+    clients, pid = {"/bin/bash", str(CHECK)}, os.getpid()
+    while pid > 1:
+        parent, _, program = run("ps", "-o", "ppid=,comm=", "-p", pid).stdout.strip().partition(" ")
+        clients.add(program.strip())
+        pid = int(parent or 0)
     for database in permission_databases():
-        for client in ("/opt/hca/hosted-compute-agent", "/usr/local/opt/runner/provisioner/provisioner", "/bin/bash", CHECK):
+        for client in sorted(c for c in clients if c.startswith("/")):
             for service in ("kTCCServiceAccessibility", "kTCCServicePostEvent"):
                 run("sudo", "sqlite3", database,
                     "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version,"
                     f" indirect_object_identifier, flags) VALUES ('{service}', '{client}', 1, 2, 4, 1, 'UNUSED', 0);")
+    # 不重启的话，系统可能还照旧的答复。
+    run("sudo", "killall", "-9", "tccd")
+    time.sleep(1)
 
 
 # ---- 被测 App ----
